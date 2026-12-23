@@ -14,7 +14,7 @@ struct TrayState {
     next: MenuItem<tauri::Wry>,
     last: std::sync::Mutex<String>,
 }
-pub fn refresh(app: &tauri::AppHandle, snapshot: &Snapshot) -> tauri::Result<()> {
+pub fn refresh(app: &tauri::AppHandle, snapshot: &Snapshot, waiting: bool) -> tauri::Result<()> {
     let state = app.state::<TrayState>();
     let phase = match snapshot.phase {
         Phase::Focus => "专注",
@@ -27,11 +27,14 @@ pub fn refresh(app: &tauri::AppHandle, snapshot: &Snapshot) -> tauri::Result<()>
         Status::Paused => "已暂停",
         Status::Completed => "已完成",
     };
-    let label = format!(
+    let mut label = format!(
         "{phase} · {status} {:02}:{:02}",
         snapshot.remaining_seconds / 60,
         snapshot.remaining_seconds % 60
     );
+    if waiting {
+        label.push_str(" · 有提醒");
+    }
     let unchanged = state
         .last
         .lock()
@@ -52,8 +55,10 @@ pub fn refresh(app: &tauri::AppHandle, snapshot: &Snapshot) -> tauri::Result<()>
         .set_enabled(snapshot.status != Status::Completed)?;
     state
         .next
-        .set_enabled(snapshot.status == Status::Completed)?;
-    state.next.set_text(if snapshot.phase == Phase::Focus {
+        .set_enabled(snapshot.status == Status::Completed || waiting)?;
+    state.next.set_text(if waiting {
+        "处理刚才的提醒"
+    } else if snapshot.phase == Phase::Focus {
         "开始休息"
     } else {
         "开始下一轮专注"
@@ -110,7 +115,7 @@ pub fn setup(app: &tauri::App) -> tauri::Result<()> {
                             Status::Completed => "next",
                         }
                     };
-                    if let Err(error) = commands::apply_action(&state, action) {
+                    if let Err(error) = commands::apply_action(app, action) {
                         let _ = app.emit("app-error", error);
                     }
                     let _ = app.emit("timer-changed", ());

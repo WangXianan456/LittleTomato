@@ -9,6 +9,16 @@ pub fn open(path: &Path) -> Result<Connection, String> {
     Ok(connection)
 }
 
+const MIGRATIONS: [&str; 3] = [
+    include_str!("../migrations/001_initial.sql"),
+    include_str!("../migrations/002_timer.sql"),
+    include_str!("../migrations/003_reminder.sql"),
+];
+
+pub fn schema_version() -> i64 {
+    MIGRATIONS.len() as i64
+}
+
 pub fn initialize(path: &Path) -> Result<(), String> {
     if let Some(parent) = path.parent() {
         fs::create_dir_all(parent).map_err(|e| e.to_string())?;
@@ -17,10 +27,7 @@ pub fn initialize(path: &Path) -> Result<(), String> {
     let version: usize = connection
         .query_row("PRAGMA user_version", [], |r| r.get(0))
         .map_err(|e| e.to_string())?;
-    let migrations = [
-        include_str!("../migrations/001_initial.sql"),
-        include_str!("../migrations/002_timer.sql"),
-    ];
+    let migrations = MIGRATIONS;
     if version > migrations.len() {
         return Err("数据库版本比当前程序更新，请使用新版小番茄。".into());
     }
@@ -57,6 +64,16 @@ pub fn setting(path: &Path, key: &str) -> Result<Option<String>, String> {
 }
 
 pub fn set_setting(path: &Path, key: &str, value: &str) -> Result<(), String> {
+    // Position/settings writes may race with a restore; dropping them for the
+    // few milliseconds of the swap is safer than writing to half-restored pages.
+    if crate::backup::is_restoring(path) {
+        return Ok(());
+    }
+    // A daily backup failure must never stop the user's data from being saved;
+    // the error is logged and the write continues.
+    if let Err(error) = crate::backup::ensure_daily(path) {
+        eprintln!("Daily backup skipped: {error}");
+    }
     open(path)?.execute("INSERT INTO settings(key,value,updated_at) VALUES(?1,?2,unixepoch()) ON CONFLICT(key) DO UPDATE SET value=excluded.value,updated_at=excluded.updated_at", [key,value]).map_err(|e| e.to_string())?;
     Ok(())
 }
@@ -95,7 +112,7 @@ mod tests {
         let backups: Vec<_> = fs::read_dir(path.parent().unwrap())
             .unwrap()
             .filter_map(Result::ok)
-            .filter(|e| e.file_name().to_string_lossy().contains("before-v2"))
+            .filter(|e| e.file_name().to_string_lossy().contains("before-v3"))
             .collect();
         assert_eq!(backups.len(), 1);
         assert_eq!(

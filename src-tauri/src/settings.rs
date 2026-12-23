@@ -44,6 +44,16 @@ pub enum Theme {
     Dark,
 }
 
+/// 提醒强度：只决定“没处理时还会再温和提醒几次”，不改变强制或剥夺跳过权。
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ReminderStyle {
+    Gentle,
+    #[default]
+    Standard,
+    Strict,
+}
+
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Character {
@@ -78,6 +88,12 @@ pub struct Settings {
     pub reduced_motion: bool,
     pub theme: Theme,
     pub launch_on_startup: bool,
+    pub reminder_style: ReminderStyle,
+    pub reminder_sound: bool,
+    pub idle_nap: bool,
+    pub quiet_hours: bool,
+    pub quiet_start_minutes: u32,
+    pub quiet_end_minutes: u32,
 }
 impl Default for Settings {
     fn default() -> Self {
@@ -92,6 +108,12 @@ impl Default for Settings {
             reduced_motion: false,
             theme: Theme::System,
             launch_on_startup: false,
+            reminder_style: ReminderStyle::Standard,
+            reminder_sound: false,
+            idle_nap: true,
+            quiet_hours: false,
+            quiet_start_minutes: 22 * 60,
+            quiet_end_minutes: 7 * 60,
         }
     }
 }
@@ -108,8 +130,40 @@ impl Settings {
                 return Err(format!("{label}需在 {min}–{max} 之间。"));
             }
         }
+        if self.quiet_start_minutes > 1439 || self.quiet_end_minutes > 1439 {
+            return Err("安静时段的时间不在有效范围内。".into());
+        }
+        if self.quiet_hours && self.quiet_start_minutes == self.quiet_end_minutes {
+            return Err("安静时段的开始和结束时间不能相同。".into());
+        }
         Ok(())
     }
+    pub fn quiet_hours_active(&self, minute_of_day: u32) -> bool {
+        self.quiet_hours
+            && in_quiet_hours(
+                self.quiet_start_minutes,
+                self.quiet_end_minutes,
+                minute_of_day,
+            )
+    }
+}
+
+/// 某个本地时刻是否落在安静时段内；支持跨午夜，开始等于结束视为未开启。
+pub fn in_quiet_hours(start_minutes: u32, end_minutes: u32, minute_of_day: u32) -> bool {
+    if start_minutes == end_minutes {
+        return false;
+    }
+    let minute = minute_of_day % 1440;
+    if start_minutes < end_minutes {
+        minute >= start_minutes && minute < end_minutes
+    } else {
+        minute >= start_minutes || minute < end_minutes
+    }
+}
+
+/// 当前本地时间的“当天分钟数”（0..1440）。
+pub fn local_minute_of_day() -> u32 {
+    crate::clock::local_now().minute_of_day()
 }
 pub fn load(path: &Path) -> Result<Settings, String> {
     let result = match database::setting(path, "app_settings")? {
@@ -270,6 +324,60 @@ mod tests {
         }
         assert!(serde_json::from_str::<Settings>(r#"{"character":"missing"}"#).is_err());
     }
+    #[test]
+    fn reminder_policy_defaults_validate_and_roundtrip() {
+        let settings: Settings = serde_json::from_str(
+            r#"{"quietHours":true,"quietStartMinutes":1320,"quietEndMinutes":420,"reminderStyle":"strict","reminderSound":true}"#,
+        )
+        .unwrap();
+        assert_eq!(settings.reminder_style, ReminderStyle::Strict);
+        assert!(settings.reminder_sound);
+        assert!(settings.quiet_hours);
+        assert!(settings.validate().is_ok());
+
+        let mut too_late = settings.clone();
+        too_late.quiet_start_minutes = 1440;
+        assert!(too_late.validate().is_err());
+
+        let mut same_time = settings.clone();
+        same_time.quiet_start_minutes = 60;
+        same_time.quiet_end_minutes = 60;
+        assert!(same_time.validate().is_err());
+        same_time.quiet_hours = false;
+        assert!(same_time.validate().is_ok());
+
+        let defaults: Settings = serde_json::from_str("{}").unwrap();
+        assert_eq!(defaults.reminder_style, ReminderStyle::Standard);
+        assert!(!defaults.reminder_sound);
+        assert!(defaults.idle_nap);
+        assert!(!defaults.quiet_hours);
+        assert_eq!(defaults.quiet_start_minutes, 22 * 60);
+        assert_eq!(defaults.quiet_end_minutes, 7 * 60);
+    }
+
+    #[test]
+    fn quiet_hours_wrap_past_midnight() {
+        assert!(in_quiet_hours(22 * 60, 7 * 60, 23 * 60));
+        assert!(in_quiet_hours(22 * 60, 7 * 60, 6 * 60 + 59));
+        assert!(!in_quiet_hours(22 * 60, 7 * 60, 7 * 60));
+        assert!(!in_quiet_hours(22 * 60, 7 * 60, 12 * 60));
+        assert!(in_quiet_hours(13 * 60, 14 * 60, 13 * 60 + 30));
+        assert!(!in_quiet_hours(13 * 60, 14 * 60, 13 * 60 - 1));
+        assert!(in_quiet_hours(13 * 60, 14 * 60, 13 * 60));
+        assert!(!in_quiet_hours(13 * 60, 14 * 60, 14 * 60));
+        assert!(!in_quiet_hours(60, 60, 60));
+        assert!(local_minute_of_day() < 1440);
+
+        let mut settings = Settings {
+            quiet_hours: true,
+            ..Settings::default()
+        };
+        assert!(settings.quiet_hours_active(23 * 60));
+        assert!(!settings.quiet_hours_active(12 * 60));
+        settings.quiet_hours = false;
+        assert!(!settings.quiet_hours_active(23 * 60));
+    }
+
     #[test]
     #[cfg(windows)]
     fn startup_quotes_paths_with_spaces_and_trailing_backslashes() {

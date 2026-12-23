@@ -1,0 +1,22 @@
+.reminder-panel { position: absolute; z-index: 3; left: 18px; right: 18px; bottom: 45px; padding: 13px; border: 1px solid #d7c7b8; border-left: 4px solid #e95449; border-radius: 18px; color: #573b35; background: #fffaf2; box-shadow: 0 8px 26px #392c3333; cursor: default; animation: reminder-in 320ms cubic-bezier(.22, 1, .36, 1); }
+.reminder-message { margin: 0; font-size: 12px; line-height: 1.6; }
+.reminder-snooze-status { display: block; margin: 6px 0 0; color: #8a6a5c; font-size: 10px; line-height: 1.5; }
+.reminder-actions { display: flex; gap: 6px; margin-top: 11px; }
+.reminder-actions button { flex: 1; padding: 9px 2px; border: 1px solid #e7d8c8; border-radius: 12px; background: #f7ebdf; color: #61483e; font-size: 11px; cursor: pointer; transition: filter 150ms ease, transform 150ms ease; }
+.reminder-actions button:hover { filter: brightness(1.04); transform: translateY(-1px); }
+.reminder-actions button:active { transform: translateY(1px); }
+.reminder-actions .reminder-next { color: #fffaf0; border-color: #e95449; background: #e95449; box-shadow: 0 5px 11px #c63e3438; }
+.reminder-snooze-options { display: flex; gap: 6px; margin-top: 7px; }
+.reminder-snooze-options button { flex: 1; padding: 8px 2px; border: 1px dashed #d7bda8; border-radius: 10px; background: #fdf3e6; color: #7a5a4c; font-size: 10px; cursor: pointer; transition: background 150ms ease; }
+.reminder-snooze-options button:hover { background: #f8e6d2; }
+.reminder-panel.is-snoozed { border-left-color: #72a88c; }
+.pet-window[data-theme="dark"] .reminder-panel { background: #302e2a; color: #f8ead9; border-color: #5e5144; }
+.pet-window[data-theme="dark"] .reminder-panel.is-snoozed { border-left-color: #72a88c; }
+.pet-window[data-theme="dark"] .reminder-snooze-status { color: #c9bcae; }
+.pet-window[data-theme="dark"] .reminder-actions button { background: #483c32; color: #f8ead9; border-color: #655345; }
+.pet-window[data-theme="dark"] .reminder-actions .reminder-next { background: #e95449; color: #fffaf0; border-color: #e95449; }
+.pet-window[data-theme="dark"] .reminder-snooze-options button { background: #483c32; color: #f8ead9; border-color: #655345; }
+.pet-window.is-compact .reminder-panel { visibility: hidden; pointer-events: none; }
+.reduce-motion .reminder-panel { animation: none; }
+.reduce-motion .reminder-actions button, .reduce-motion .reminder-snooze-options button { transition: none; }
+@keyframes reminder-in { from { opacity: 0; transform: translateY(8px) scale(.97); } to { opacity: 1; transform: translateY(0) scale(1); } }

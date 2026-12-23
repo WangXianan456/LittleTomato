@@ -1,0 +1,193 @@
+/**
+ * 桌宠会说的话集中在这里：结构化台词表 + 长度契约。
+ *
+ * 改文案只改这一处；`validateContent()` 和 `npm run check:lines` 会检查每条都在
+ * 上限内、不含 HTML 标签与控制字符。参照 dsh-pet 的 `tool-detail/copy.ts`：
+ * 台词是数据，不是散落在组件里的字符串。
+ */
+import { characters } from "./characters.ts";
+
+/** 长句（气泡、提醒）的上限，按码点计数。 */
+export const MAX_LINE_CHARS = 40;
+/** 按钮、动作标签等短文案的上限。 */
+export const MAX_SHORT_CHARS = 12;
+
+export type InteractionKind = "pet" | "wave" | "stretch";
+
+/** 每位角色的开场问候与陪伴短句。 */
+export const characterLines: Record<string, { greeting: string; reply: string }> = {
+  tomato: { greeting: "今天也一起慢慢来吧。", reply: "需要专注时，我会陪着你。" },
+  peach: { greeting: "今天也留一点甜给自己。", reply: "慢慢来，努力会悄悄结果。" },
+  sprout: { greeting: "一点点进步，也在生长。", reply: "休息一下，给自己浇点水。" },
+  cloud: { greeting: "把烦恼放轻，我陪着你。", reply: "深呼吸，让思绪飘一会儿。" },
+  cat: { greeting: "喵，今天坐在你身边。", reply: "你认真做事，我认真陪你。" },
+  pikachu: { greeting: "皮卡！今天也充满能量。", reply: "给你的努力充一点电！" },
+  doraemon: { greeting: "今天的计划，一起完成吧。", reply: "一步一步来，总会有办法。" },
+  totoro: { greeting: "听，风吹过树叶的声音。", reply: "在这里歇一会儿也很好。" },
+  kirby: { greeting: "向今天的小目标出发！", reply: "认真休息，再一起冒险。" },
+  hello_kitty: { greeting: "今天也要照顾好自己。", reply: "一点小小的快乐，送给你。" },
+  shinchan: { greeting: "动感光波，哔哔哔！", reply: "认真玩，也要认真休息。" },
+  spongebob: { greeting: "我准备好了！一起加油。", reply: "抓水母之前，先抓住专注。" },
+  cinnamoroll: { greeting: "今天的风，软软的哦。", reply: "慢慢来，云朵会等你的。" },
+  kuromi: { greeting: "哼，今天也由我陪着你。", reply: "嘴上不说，心里支持你。" },
+  pooh: { greeting: "来一点蜂蜜一样的休息？", reply: "休息，就是心里的蜂蜜。" },
+};
+
+export const interactionLines: Record<string, Record<InteractionKind, string>> = {
+  tomato: { pet: "收到你的摸摸，今天也元气满满！", wave: "嗨！很高兴又和你一起。", stretch: "伸伸小手，我们一起放松一下。" },
+  peach: { pet: "软乎乎的心情，分你一半。", wave: "桃桃在这里，陪你慢慢来。", stretch: "松松肩膀，给自己一点甜。" },
+  sprout: { pet: "被照顾到啦，又长大了一点。", wave: "芽芽报到，今天也一起生长。", stretch: "向上伸展，像一棵小树一样。" },
+  cloud: { pet: "送你一团软软的好心情。", wave: "飘过来，和你打个招呼。", stretch: "呼——慢慢呼气，放松一下。" },
+  cat: { pet: "呼噜呼噜，喜欢这样陪着你。", wave: "喵！你的小同桌来啦。", stretch: "伸个懒腰，再舒舒服服地坐好。" },
+  pikachu: { pet: "皮卡皮卡！收到你的好心情。", wave: "皮卡！今天的能量已就位。", stretch: "放松一下，给自己充充电。" },
+  doraemon: { pet: "这份温暖，收进口袋里啦。", wave: "我来啦，一起想想好办法。", stretch: "先活动活动，再继续努力。" },
+  totoro: { pet: "软软的肚子，借你靠一会儿。", wave: "森林里的朋友向你问好。", stretch: "像大树一样，慢慢伸展开。" },
+  kirby: { pet: "啵哟！快乐像星星一样冒出来。", wave: "啵哟！一起开始今天的冒险。", stretch: "伸伸小手，准备轻盈地出发。" },
+  hello_kitty: { pet: "把这份温柔系成一个蝴蝶结。", wave: "你好呀，今天也一起加油。", stretch: "松松肩膀，给自己一个拥抱。" },
+  shinchan: { pet: "嘿嘿，被摸得美滋滋的。", wave: "嘿！动感小孩前来报到。", stretch: "伸展一下，像动感超人一样。" },
+  spongebob: { pet: "咯咯咯，痒痒的，别停呀。", wave: "我准备好了！一起开始吧。", stretch: "去水母田之前，先拉伸一下。" },
+  cinnamoroll: { pet: "耳朵扇一扇，好运飞过来。", wave: "汪！小云朵飞来陪你了。", stretch: "张开耳朵，像云朵一样轻盈。" },
+  kuromi: { pet: "哼，才、才没有很开心呢。", wave: "来啦，酷酷的伙伴登场。", stretch: "活动一下，计划才不会乱。" },
+  pooh: { pet: "软软的，像刚刚好的蜂蜜。", wave: "你好呀，我是小熊维尼。", stretch: "伸个懒腰，想想蜂蜜罐。" },
+};
+
+export const reminderTemplates: Record<"focus" | "short_break" | "long_break", (name: string) => string> = {
+  focus: name => `这一轮完成啦，和${name}一起休息一下吧！`,
+  short_break: name => `短休息结束啦，和${name}回到专注吧！`,
+  long_break: name => `长休息结束啦，和${name}继续专注吧！`,
+};
+
+/** 第二次及以后的提醒不再重复原句，改成一句更轻的“顺便提一句”。 */
+export const followUpReminderTemplates: Record<"focus" | "short_break" | "long_break", (name: string) => string> = {
+  focus: name => `刚才那一轮已经完成啦，和${name}歇一会儿吧。`,
+  short_break: name => `已经歇了一会儿啦，准备好和${name}继续吧。`,
+  long_break: name => `长休息够啦，和${name}慢慢回到专注吧。`,
+};
+
+/** 提醒面板的按钮标签。 */
+export const reminderActionLines = {
+  rest: "休息",
+  focus: "专注",
+  snooze: "延后",
+  skipBreak: "跳过休息",
+  dismiss: "知道了",
+} as const;
+
+/** 延后中的状态文案。 */
+export const snoozeLines = {
+  remaining: (minutes: number) => `还有 ${minutes} 分钟`,
+  soon: "马上提醒你",
+} as const;
+
+export const recoveryLines = {
+  locked: "锁屏前的进度已保存，继续吗？",
+  sleep: "欢迎回来，休眠前的计时还在。",
+  disconnected: "连接回来啦，要继续计时吗？",
+  unresponsive: "刚才暂停了一下，准备好再继续。",
+  default: "上次的计时还在，继续吗？",
+} as const;
+
+export const speechLines = {
+  error: "暂时没能保存，请稍后重试。",
+  focusCompleted: "这一轮完成啦，休息一下吧！",
+  restCompleted: "休息好啦，准备开始下一轮？",
+  focusing: "我会安静陪你，专心做眼前的事。",
+  resting: "放松肩膀，也让眼睛休息一会儿。",
+  sleeping: "我先打个盹，你回来叫我。",
+} as const;
+
+/** 按码点计数，emoji 不会被算成两个字符。 */
+export function lineLength(line: string) {
+  return [...line].length;
+}
+
+/** 返回第一个问题；没有问题返回 null。`max` 默认是长句上限。 */
+export function validateLine(line: unknown, max: number = MAX_LINE_CHARS): string | null {
+  if (typeof line !== "string") return "台词必须是字符串";
+  const text = line.trim();
+  if (!text) return "台词不能为空";
+  if (text !== line) return `台词首尾不要留空白：${text}`;
+  if (lineLength(text) > max) return `台词超过 ${max} 字：${text}`;
+  if (/<[^>]*>/.test(text)) return `台词不能包含 HTML 标签：${text}`;
+  // 控制字符会破坏气泡排版；换行与制表符也不在允许范围内。
+  if (/[\u0000-\u001f]/.test(text)) return `台词不能包含控制字符：${text}`;
+  return null;
+}
+
+/** 把模板表展开成具体台词，供校验与测试使用。 */
+export function expandTemplates(
+  templates: Record<string, (name: string) => string>,
+  names: readonly string[],
+) {
+  const result: string[] = [];
+  for (const template of Object.values(templates)) {
+    for (const name of names) result.push(template(name));
+  }
+  return result;
+}
+
+export type LineIssue = { where: string; line: string; problem: string };
+
+function collectTable(
+  table: Record<string, unknown>,
+  prefix: string,
+  max: number,
+  push: (where: string, line: unknown, max: number) => void,
+) {
+  for (const [key, value] of Object.entries(table)) {
+    if (typeof value === "string") push(`${prefix}.${key}`, value, max);
+    else if (value && typeof value === "object") collectTable(value as Record<string, unknown>, `${prefix}.${key}`, max, push);
+  }
+}
+
+/**
+ * 校验整个内容表：返回全部问题与检查过的条目数。
+ * 除了逐条格式，还检查角色覆盖是否完整（每位角色都有问候、互动台词，且没有多余的角色键）。
+ */
+export function validateContent(): { issues: LineIssue[]; checked: number } {
+  const issues: LineIssue[] = [];
+  let checked = 0;
+  const check = (where: string, line: unknown, max: number = MAX_LINE_CHARS) => {
+    checked++;
+    const problem = validateLine(line, max);
+    if (problem) issues.push({ where, line: typeof line === "string" ? line : String(line), problem });
+  };
+
+  for (const character of characters) {
+    check(`characters.${character.id}.name`, character.name, MAX_SHORT_CHARS);
+    check(`characters.${character.id}.subtitle`, character.subtitle, MAX_LINE_CHARS);
+  }
+
+  collectTable(characterLines, "characterLines", MAX_LINE_CHARS, check);
+  collectTable(interactionLines, "interactionLines", MAX_LINE_CHARS, check);
+  collectTable(recoveryLines, "recoveryLines", MAX_LINE_CHARS, check);
+  collectTable(speechLines, "speechLines", MAX_LINE_CHARS, check);
+  collectTable(reminderActionLines, "reminderActionLines", MAX_SHORT_CHARS, check);
+
+  const names = characters.map(item => item.name);
+  for (const [key, template] of Object.entries(reminderTemplates)) {
+    for (const name of names) check(`reminderTemplates.${key}(${name})`, template(name));
+  }
+  for (const [key, template] of Object.entries(followUpReminderTemplates)) {
+    for (const name of names) check(`followUpReminderTemplates.${key}(${name})`, template(name));
+  }
+  for (const minutes of [1, 5, 10, 15, 60]) {
+    check(`snoozeLines.remaining(${minutes})`, snoozeLines.remaining(minutes), MAX_LINE_CHARS);
+  }
+  check("snoozeLines.soon", snoozeLines.soon);
+
+  const ids = new Set(characters.map(item => item.id));
+  for (const id of ids) {
+    for (const table of [characterLines, interactionLines]) {
+      if (!(id in table)) issues.push({ where: `table.${id}`, line: "", problem: `缺少角色 ${id} 的台词` });
+    }
+  }
+  for (const table of [characterLines, interactionLines]) {
+    for (const id of Object.keys(table)) {
+      if (!ids.has(id as (typeof characters)[number]["id"])) {
+        issues.push({ where: `table.${id}`, line: "", problem: `角色 ${id} 不在角色表中` });
+      }
+    }
+  }
+  return { issues, checked };
+}

@@ -1,7 +1,8 @@
 ﻿param(
     [string]$Executable = 'D:\Coding\Build\Cargo\debug\little-tomato.exe',
     [ValidateRange(0, 50)][int]$ColdStartRounds = 0,
-    [switch]$SettingsChecks
+    [switch]$SettingsChecks,
+    [switch]$ReminderChecks
 )
 $ErrorActionPreference = 'Stop'
 # Sends messages to the test application's HWND; does not lock or suspend Windows.
@@ -455,6 +456,188 @@ db.exec('PRAGMA busy_timeout=5000'); console.log(db.prepare("SELECT value FROM s
         Start-Sleep -Seconds 3
         $first.Refresh(); $script:window=$first.MainWindowHandle
         Assert-True ((Read-Settings).character -eq 'hello_kitty' -and $null -ne (Find-PetControl '和Hello Kitty说话；按住拖动可移动')) 'Cartoon selection survives restart in pet-only mode'
+    }
+    if ($ReminderChecks) {
+        # Drives a real one-minute focus to completion for each reminder path.
+        Add-Type -AssemblyName UIAutomationClient
+        Add-Type -AssemblyName UIAutomationTypes
+        Add-Type -AssemblyName System.Drawing
+        Add-Type -AssemblyName System.Windows.Forms
+        function Read-ReminderState {
+            $json=@'
+import {DatabaseSync} from 'node:sqlite'; import path from 'node:path';
+const db=new DatabaseSync(path.join(process.env.LITTLE_TOMATO_RUNTIME_DIR,'data/little-tomato.sqlite3'),{readOnly:true});
+db.exec('PRAGMA busy_timeout=5000');
+const row=db.prepare('SELECT payload FROM reminder_state WHERE id=1').get();
+const rows=db.prepare('SELECT COUNT(*) AS n FROM timer_history WHERE completed=1').get().n;
+console.log(JSON.stringify({payload: row && row.payload ? JSON.parse(row.payload) : null, completed: rows}));
+db.close();
+'@ | node --input-type=module
+            if ($LASTEXITCODE -ne 0) { throw 'Could not read the reminder state' }
+            $json | ConvertFrom-Json
+        }
+        function Get-PetButtons {
+            $root=[System.Windows.Automation.AutomationElement]::FromHandle($script:window)
+            $root.FindAll([System.Windows.Automation.TreeScope]::Descendants,(New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::ControlTypeProperty,[System.Windows.Automation.ControlType]::Button)))
+        }
+        function Invoke-Button($button) {
+            $pattern=$null
+            if ($button.TryGetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern,[ref]$pattern)) { $pattern.Invoke() } else { $button.GetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern).Toggle() }
+            Start-Sleep -Milliseconds 550
+        }
+        function Press-PetButton([string]$name) {
+            $button=Get-PetButtons | Where-Object { $_.Current.Name -eq $name } | Select-Object -First 1
+            if (-not $button) { throw "Missing pet control: $name" }
+            Invoke-Button $button
+        }
+        function Press-ReminderButton([string]$name) {
+            $button=Get-PetButtons | Where-Object { $_.Current.Name -like "$name*" } | Select-Object -First 1
+            if (-not $button) { throw "Missing reminder control: $name" }
+            Invoke-Button $button
+        }
+        function Show-ReminderDetails {
+            if ($null -eq (Main-Control '计时器')) { Toggle-Details }
+        }
+        function Set-ReminderFocusMinutes([string]$value) {
+            Show-ReminderDetails
+            Invoke-Button (Main-Control '打开设置')
+            Start-Sleep -Milliseconds 900
+            $script:panel=[TomatoSmoke]::Find($first.Id,'小番茄 · 设置')
+            if ($script:panel -eq [IntPtr]::Zero) { throw 'Reminder settings window missing' }
+            $root=[System.Windows.Automation.AutomationElement]::FromHandle($script:panel)
+            $controls=$root.FindAll([System.Windows.Automation.TreeScope]::Descendants,(New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::ControlTypeProperty,[System.Windows.Automation.ControlType]::Spinner)))
+            $input=$controls | Where-Object { $_.Current.Name -like '专注时长*' } | Select-Object -First 1
+            if (-not $input) { throw 'Reminder focus spinner missing' }
+            $input.GetCurrentPattern([System.Windows.Automation.RangeValuePattern]::Pattern).SetValue([double]$value)
+            Start-Sleep -Milliseconds 300
+            $buttons=$root.FindAll([System.Windows.Automation.TreeScope]::Descendants,(New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::ControlTypeProperty,[System.Windows.Automation.ControlType]::Button)))
+            Invoke-Button ($buttons | Where-Object { $_.Current.Name -like '保存设置*' } | Select-Object -First 1)
+            Invoke-Button ($buttons | Where-Object { $_.Current.Name -like '取消*' } | Select-Object -First 1)
+        }
+        function Reset-ReminderTimer {
+            Show-ReminderDetails
+            $recycle=Get-PetButtons | Where-Object { $_.Current.Name -in @('提前结束并重置','跳过，回到专注') } | Select-Object -First 1
+            if (-not $recycle) { throw 'Reminder reset control missing' }
+            Invoke-Button $recycle
+            $confirm=Get-PetButtons | Where-Object { $_.Current.Name -like '结束并重置*' } | Select-Object -First 1
+            if ($confirm) { Invoke-Button $confirm }
+        }
+        function Save-FullScreen([string]$name) {
+            $screen=[System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+            $bitmap=New-Object System.Drawing.Bitmap $screen.Width,$screen.Height
+            $graphics=[System.Drawing.Graphics]::FromImage($bitmap)
+            $graphics.CopyFromScreen($screen.Left,$screen.Top,0,0,$bitmap.Size)
+            $bitmap.Save((Join-Path $evidenceRoot $name))
+            $graphics.Dispose(); $bitmap.Dispose()
+        }
+        function Wait-ForReminder([int]$seconds) {
+            $deadline=[DateTime]::UtcNow.AddSeconds($seconds)
+            while ([DateTime]::UtcNow -lt $deadline) {
+                $state=Read-ReminderState
+                if ($null -ne $state.payload) { return $state }
+                Start-Sleep -Milliseconds 500
+            }
+            return $null
+        }
+        function Start-FullScreenWindow {
+            $helper=Join-Path $env:TEMP 'little-tomato-fullscreen.ps1'
+            $state=Join-Path $env:TEMP 'little-tomato-fullscreen.state'
+            $stop=Join-Path $env:TEMP 'little-tomato-fullscreen.stop'
+            Remove-Item $state,$stop -ErrorAction SilentlyContinue
+            @'
+Add-Type -AssemblyName System.Windows.Forms
+Add-Type -TypeDefinition @"
+using System; using System.Runtime.InteropServices;
+public class TomatoProbe { [DllImport("shell32.dll")] public static extern int SHQueryUserNotificationState(out int state); }
+"@
+$form=New-Object System.Windows.Forms.Form
+$form.FormBorderStyle='None'; $form.WindowState='Maximized'; $form.TopMost=$true
+$form.Show(); $form.Activate()
+$value=0
+[TomatoProbe]::SHQueryUserNotificationState([ref]$value) | Out-Null
+Set-Content -Path (Join-Path $env:TEMP 'little-tomato-fullscreen.state') -Value $value
+while (-not (Test-Path (Join-Path $env:TEMP 'little-tomato-fullscreen.stop'))) { Start-Sleep -Milliseconds 200 }
+$form.Close()
+'@ | Set-Content -Path $helper -Encoding UTF8
+            return Start-Process -FilePath 'powershell.exe' -ArgumentList @('-STA','-NoProfile','-ExecutionPolicy','Bypass','-File',$helper) -PassThru
+        }
+        function Stop-FullScreenWindow($process) {
+            Set-Content -Path (Join-Path $env:TEMP 'little-tomato-fullscreen.stop') -Value 'stop'
+            if ($null -ne $process) { $process.WaitForExit(5000) | Out-Null }
+            Start-Sleep -Seconds 2
+        }
+
+        Set-ReminderFocusMinutes '1'
+        Reset-ReminderTimer
+        Assert-True ((Read-Snapshot).plannedSeconds -eq 60) 'One minute focus plan set through the settings UI'
+        $before=Read-ReminderState
+        Show-ReminderDetails
+        Press-PetButton '开始'
+        Assert-True ((Read-Snapshot).status -eq 'running') 'Reminder run starts a real focus phase'
+
+        # Visible path: the pet is on screen when the phase ends.
+        $visible=Wait-ForReminder 90
+        Assert-True ($null -ne $visible) 'Finished focus raises a reminder'
+        Assert-True ($visible.payload.phase -eq 'focus') 'Reminder names the finished phase'
+        Assert-True ($visible.payload.eventId -match '^history-\d+$') 'Reminder carries a stable event id'
+        Assert-True ($visible.payload.delivery -eq 'visible') 'Visible pet takes the reminder itself'
+        Assert-True ($visible.completed -eq ($before.completed+1)) 'Completion records exactly one history row'
+        Assert-True ($null -ne (Get-PetButtons | Where-Object { $_.Current.Name -like '延后*' } | Select-Object -First 1)) 'Reminder panel offers snooze in the real UI'
+        Assert-True ($null -ne (Get-PetButtons | Where-Object { $_.Current.Name -eq '休息' } | Select-Object -First 1)) 'Reminder panel offers the next phase'
+        Save-FullScreen 'reminder-visible.png'
+        Start-Sleep -Seconds 4
+        $steady=Read-ReminderState
+        Assert-True ($steady.payload.eventId -eq $visible.payload.eventId -and $steady.completed -eq $visible.completed) 'Repeated ticks announce the completion once'
+
+        # Snooze moves the reminder, never the completed record.
+        Press-ReminderButton '延后'
+        Press-ReminderButton '5 分钟'
+        $snoozed=Read-ReminderState
+        Assert-True ($snoozed.payload.status -eq 'snoozed') 'Snooze marks the reminder as waiting'
+        $delta=[int](($snoozed.payload.snoozeUntilMs-[DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds())/1000)
+        Assert-True ($delta -gt 280 -and $delta -le 300) "Snooze waits five minutes (got ${delta}s)"
+        Assert-True ($snoozed.completed -eq $visible.completed) 'Snoozing adds no completion record'
+        Assert-True ($snoozed.payload.delivered -eq $false) 'Snoozed reminder will be delivered again'
+
+        Stop-Process -Id $first.Id; $first.WaitForExit()
+        $first=Start-Process -FilePath $Executable -WindowStyle Hidden -PassThru
+        Start-Sleep -Seconds 3
+        $first.Refresh(); $script:window=$first.MainWindowHandle
+        $restored=Read-ReminderState
+        Assert-True ($restored.payload.status -eq 'snoozed' -and $restored.payload.eventId -eq $snoozed.payload.eventId) 'Snoozed reminder survives a restart'
+        Assert-True ($restored.payload.notified -eq $false) 'Restart does not announce the reminder twice'
+        Show-ReminderDetails
+        Assert-True ($null -ne (Get-PetButtons | Where-Object { $_.Current.Name -eq '知道了' } | Select-Object -First 1)) 'Restarted pet still shows the waiting reminder'
+        Press-ReminderButton '知道了'
+        Assert-True ($null -eq (Read-ReminderState).payload) 'Dismissing clears the reminder'
+
+        # Hidden path: the pet is in the tray when the phase ends.
+        Reset-ReminderTimer
+        Show-ReminderDetails
+        Press-PetButton '开始'
+        Assert-True ((Read-Snapshot).status -eq 'running') 'Second reminder run starts'
+        Send-Event 0x10 0
+        Assert-True (-not [TomatoSmoke]::IsWindowVisible($script:window)) 'Pet is hidden before the hidden delivery path'
+        Start-Sleep -Seconds 45
+
+        # Full screen holds the reminder back, then releases it once the screen is free.
+        $screenHost=Start-FullScreenWindow
+        $fullScreenState=Get-Content (Join-Path $env:TEMP 'little-tomato-fullscreen.state') -ErrorAction SilentlyContinue
+        Write-Output "SHQueryUserNotificationState during the full screen window: $fullScreenState"
+        Assert-True ($fullScreenState -in @(2,3,4)) 'Windows reports a full screen owner'
+        $cached=Wait-ForReminder 45
+        Assert-True ($null -ne $cached) 'Finished focus raises a reminder while the pet is hidden'
+        Assert-True ($cached.payload.delivery -eq 'cached') 'Full screen holds the reminder instead of interrupting'
+        Assert-True ($cached.payload.notified -eq $false) 'Full screen suppresses the Windows notification'
+        Stop-FullScreenWindow $screenHost
+        $deadline=[DateTime]::UtcNow.AddSeconds(15)
+        while ([DateTime]::UtcNow -lt $deadline -and (Read-ReminderState).payload.delivery -eq 'cached') { Start-Sleep -Milliseconds 500 }
+        $released=Read-ReminderState
+        Assert-True ($released.payload.delivery -eq 'notification') 'Leaving full screen delivers the held reminder as a notification'
+        Assert-True ($released.payload.notified -eq $true) 'Windows accepted the notification'
+        Assert-True (-not [TomatoSmoke]::IsWindowVisible($script:window)) 'Hidden pet is not forced back on screen'
+        Save-FullScreen 'reminder-notification.png'
+        Assert-True ($first.Responding -and @(Get-Process little-tomato).Count -eq 1) 'Reminder delivery leaves one responsive process'
     }
     Write-Output "Evidence: $env:LITTLE_TOMATO_RUNTIME_DIR"
 } finally {

@@ -105,6 +105,9 @@ impl Timer {
         Ok(timer)
     }
     fn persist(&self, path: &Path, record: Option<&Snapshot>) -> Result<(), String> {
+        if let Err(error) = crate::backup::ensure_daily(path) {
+            eprintln!("Daily backup skipped: {error}");
+        }
         let mut connection = database::open(path)?;
         let tx = connection.transaction().map_err(|e| e.to_string())?;
         if let Some(s) = record {
