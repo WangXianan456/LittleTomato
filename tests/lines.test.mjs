@@ -11,6 +11,7 @@ import {
   recoveryLines,
   reminderActionLines,
   reminderTemplates,
+  restRitualLines,
   snoozeLines,
   speechLines,
   validateContent,
@@ -70,6 +71,39 @@ test("validateContent passes for the whole table and counts every entry", () => 
   const { issues, checked } = validateContent();
   assert.deepEqual(issues, []);
   assert.ok(checked > 80, `expected a meaningful number of entries, got ${checked}`);
+});
+
+function stringEntries(value) {
+  if (typeof value === "string") return [value];
+  if (value && typeof value === "object") return Object.values(value).flatMap(stringEntries);
+  return [];
+}
+
+test("restRitualLines is fully registered and grows the validateContent count", () => {
+  const entries = stringEntries(restRitualLines);
+  assert.ok(entries.length > 0);
+  const { issues, checked } = validateContent();
+  assert.deepEqual(issues, []);
+  // 217 entries were checked before restRitualLines was registered.
+  assert.equal(checked, 217 + entries.length);
+});
+
+test("restRitualLines passes the contract and its action labels stay short", () => {
+  for (const line of stringEntries(restRitualLines)) {
+    assert.equal(validateLine(line), null, line);
+  }
+  for (const label of Object.values(restRitualLines.actions)) {
+    assert.equal(validateLine(label, MAX_SHORT_CHARS), null, label);
+  }
+});
+
+test("restRitualLines keeps a neutral, non-medical tone", () => {
+  const copy = stringEntries(restRitualLines).join("\n");
+  assert.match(copy, /不是医疗建议/);
+  assert.match(copy, /身体不适请停止/);
+  for (const forbidden of ["治疗", "预防", "保证", "必须", "失败"]) {
+    assert.equal(copy.includes(forbidden), false, `unexpected wording: ${forbidden}`);
+  }
 });
 
 test("recovery and speech lines stay within the limit", () => {

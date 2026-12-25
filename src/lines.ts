@@ -96,6 +96,33 @@ export const speechLines = {
   sleeping: "我先打个盹，你回来叫我。",
 } as const;
 
+/** 短休息仪式：标题、各步指引、动作标签与中性结果文案。 */
+export const restRitualLines = {
+  title: "小休息仪式",
+  subtitle: "跟着做几步，随时可以跳过。",
+  disclaimer: "这只是放松引导，不是医疗建议。",
+  discomfort: "身体不适请停止，不用勉强。",
+  stepDone: "这一步完成啦，慢慢来。",
+  skippedStep: "跳过也没关系，按自己的节奏来。",
+  completedTitle: "休息完成",
+  completedMessage: "小休息完成啦，按自己的节奏继续。",
+  endedTitle: "先休息到这里",
+  endedMessage: "想再来的时候随时开始，不用勉强。",
+  steps: {
+    lookAway: { title: "20-20-20 远眺", guidance: "看向 6 米外的远处 20 秒，让目光放松。" },
+    breathe: { title: "慢慢呼吸", guidance: "慢慢吸气，再缓缓呼气，跟着自己的节奏。" },
+    stretch: { title: "轻轻伸展", guidance: "转转肩膀，伸伸胳膊，动作轻一点。" },
+    water: { title: "喝点水", guidance: "喝几口水，慢慢咽下，给自己一点停顿。" },
+  },
+  actions: {
+    start: "开始",
+    skipStep: "跳过这一步",
+    finishEarly: "提前结束",
+    restart: "再来一次",
+    done: "完成",
+  },
+} as const;
+
 /** 按码点计数，emoji 不会被算成两个字符。 */
 export function lineLength(line: string) {
   return [...line].length;
@@ -163,6 +190,12 @@ export function validateContent(): { issues: LineIssue[]; checked: number } {
   collectTable(recoveryLines, "recoveryLines", MAX_LINE_CHARS, check);
   collectTable(speechLines, "speechLines", MAX_LINE_CHARS, check);
   collectTable(reminderActionLines, "reminderActionLines", MAX_SHORT_CHARS, check);
+
+  for (const [key, value] of Object.entries(restRitualLines)) {
+    if (typeof value === "string") check(`restRitualLines.${key}`, value);
+  }
+  collectTable(restRitualLines.steps, "restRitualLines.steps", MAX_LINE_CHARS, check);
+  collectTable(restRitualLines.actions, "restRitualLines.actions", MAX_SHORT_CHARS, check);
 
   const names = characters.map(item => item.name);
   for (const [key, template] of Object.entries(reminderTemplates)) {
