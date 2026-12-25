@@ -1,5 +1,10 @@
 import { useEffect, useState } from "react";
 import type { Settings } from "./settings";
+
+export function resolveColorTheme(theme: Settings["theme"], systemDark: boolean): "light" | "dark" {
+  return theme === "system" ? (systemDark ? "dark" : "light") : theme;
+}
+
 export function useColorTheme(theme: Settings["theme"]) {
   const [dark, setDark] = useState(() => matchMedia("(prefers-color-scheme: dark)").matches);
   useEffect(() => {
@@ -8,5 +13,5 @@ export function useColorTheme(theme: Settings["theme"]) {
     media.addEventListener("change", change);
     return () => media.removeEventListener("change", change);
   }, []);
-  return theme === "system" ? (dark ? "dark" : "light") : theme;
+  return resolveColorTheme(theme, dark);
 }
