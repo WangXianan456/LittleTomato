@@ -5,7 +5,10 @@
 export function playReminderChime() {
   try {
     const context = new AudioContext();
-    if (context.state === "suspended") void context.resume();
+    if (context.state === "suspended") {
+      // 自动播放限制可能让 resume() 异步拒绝：吞掉失败，提示音静默降级。
+      void context.resume().catch(() => {});
+    }
     const now = context.currentTime;
     const notes = [660, 880];
     notes.forEach((frequency, index) => {
@@ -22,7 +25,13 @@ export function playReminderChime() {
       oscillator.start(start);
       oscillator.stop(start + 0.5);
     });
-    window.setTimeout(() => { void context.close().catch(() => {}); }, 1200);
+    window.setTimeout(() => {
+      try {
+        void context.close().catch(() => {});
+      } catch {
+        // 上下文已失效时 close() 可能同步抛错，同样静默降级。
+      }
+    }, 1200);
   } catch {
     // 没有音频设备或上下文被限制：提示音是锦上添花，不能影响提醒。
   }
