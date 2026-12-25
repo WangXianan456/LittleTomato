@@ -13,7 +13,7 @@ export function recoveryMessage(reason?: string | null) {
   return recoveryLines[reason as keyof typeof recoveryLines] ?? recoveryLines.default;
 }
 export function formatTime(seconds: number) {
-  const value = Math.max(0, Math.ceil(seconds));
+  const value = Number.isFinite(seconds) ? Math.max(0, Math.ceil(seconds)) : 0;
   return `${Math.floor(value / 60).toString().padStart(2, "0")}:${(value % 60).toString().padStart(2, "0")}`;
 }
 export function phaseLabel(phase: Snapshot["phase"]) {
