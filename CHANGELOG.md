@@ -1,15 +1,16 @@
 # 更新记录
 
-## 未发布
+## 1.5.0 — 2026-12-27
 
 ### 成长与陪伴接线
 
-- 新增前端状态读写命令 `state_get` / `state_set`（`src-tauri/src/state_store.rs`）：只接受 `growth.` / `onboarding.` / `ui.` 三个键前缀，键长 1–64 字节，值必须是合法 JSON 且不超过 256 KiB；`cargo test` 67 项通过，其中 `state_store` 5 项。
+- 新增前端状态读写命令 `state_get` / `state_set`（`src-tauri/src/state_store.rs`）：只接受 `growth.` / `onboarding.` / `ui.` 三个键前缀，键长 1–64 字节，值必须是合法 JSON 且不超过 256 KiB；`cargo test` 70 项通过，其中 `state_store` 8 项（含 3 项备份恢复期写入行为）。
 - 新增 `src/stateStore.ts`：以 `{ schemaVersion, value }` 信封读写；读失败、版本不符或存档损坏时回退默认值，并拒绝用默认值覆盖真实存档，`reload()` 支持备份恢复后重读。
 - 新增 `src/growthStore.ts`：规范化成长快照（阶段以成长值推导为准、精力夹在 0–100、完成事件去重集合裁剪到最近 200 条），并把 `timer_history` 的一行映射成成长事件，事件 id 由"完成时间 + 类型 + 秒数"决定。
 - 专注与休息真正完成后按 `timer_history`（回看 7 天）幂等记入成长；重复启动、重复轮询都不会重复计数。设置页新增「成长」标签页（`src/GrowthPanel.tsx`），切到该页时读取成长档案并每 5 秒重读一次。
 - 三态陪伴与环境反应接线（`src/companionWiring.ts`、`src/ambientWiring.ts`）：静默专注、打盹或提醒待处理时抑制主动气泡；环境短句只取 `ambientUiLines` 已登记文案，反应去重键保留 20 条。
 - 渲染计划接线（`src/renderPlan.ts`、`src/reducedMotion.ts`）：窗口隐藏或空闲满 60 秒后暂停桌宠循环动画；`prefers-reduced-motion` 只通过注入的 `matchMedia` 读取。
+- 引导门禁与成长同步抽成纯模块（`src/onboardingGate.ts`、`src/growthSync.ts`）：门禁顺序与诊断码固定、支持跨午夜安静时段，成长按历史行顺序幂等结算且一次同步最多一条庆祝；`App.tsx` 只负责读取、保存与展示，询问白名单显式只留「开机自启」。
 
 ### 首次引导
 
@@ -29,14 +30,24 @@
 - 新增脚边成长装饰（`src/growthAccentModel.ts`、`src/GrowthAccents.tsx`）：阶段对应嫩芽 / 叶片 / 小花 / 小果，数量 1–3、缩放 0.6–1，随阶段内进度张开，不打开设置也看得见成长。
 - 新增阶段升级与首个专注的一次性庆祝浮层（`src/celebrationMoments.ts`、`src/Celebration.tsx`）：5 秒自动消失，不抢焦点；一次完成最多展示一个浮层。
 - 设置页视觉打磨（`src/SettingsPanel.css`）：伙伴卡分色相底、悬停抬升、选中描边与内发光；导航改成胶囊加左侧强调条；统一分区间距；深色主题补齐新颜色；焦点环按高对比取色；伙伴小屋在 820px / 1180px 宽度改为三列 / 四列。
+- 新增角色心情氛围（`src/characterMood.css`）：按专注 / 休息 / 庆祝 / 打盹 / 拖起给整张立绘加一层极轻的静态色调（零动画、不改布局），减少动画时全部归零；分层纸偶与 stock 立绘不叠加。
+- 尾段视觉复核（无头 Edge）：庆祝出现时语音气泡让位（此前遮住 45–66%）、脚边成长装饰整体上提 7px、成长摘要精力条改为正常=琥珀 / 低精力=红；浅色正常精力琥珀与轨道仅 2.24:1，尾段把浅色 `--sun` 压深到 `#a9762f`（3.20:1）。
+
+### 无障碍与实测
+
+- **键盘与焦点**：庆祝浮层在焦点进入卡片时暂停 5 秒自动消失，关闭后焦点回到桌宠；休息仪式与首启引导补只在挂载期间生效的窗口级 Esc 兜底（点面板外、焦点落到 body 时也能关），关闭后焦点归还；仪式面板增加整窗透明命中层（`data-hit="0"`），点面板外不再穿透到桌宠/桌面。
+- **对比度**：深色主题强调按钮文字由白改墨色（2.09:1 → 7.08:1）；浅色次要文字 `--muted` 由 `#84766b` 改 `#6b5b50`（4.32:1 → 6.38:1）；成长页焦点环由 `#bba16c` 改 `#8a6a1f`（2.45:1 → 4.97:1），深色取 `#f0d18a`（8.96:1）。
+- **语义与询问**：引导进度条改用登记文案 `progressLabel` 与 `stepOf(n, total)` 的 `aria-valuetext`（「第 N 步，共 M 步」）；设置「成长」页用 `aria-labelledby` 关联标题；匿名使用情况与评分询问暂时没有可执行动作，先不外露，只保留能真正生效的「开机自启」；文案登记基线同步到 427 条。
+- **idle 占用实测**（debug 构建、隔离运行目录、单机样本）：启动到出现窗口句柄 784 ms；`visible-idle` 30 秒采样 **0.21%** 单核 CPU / **82.2 MB** 工作集；`idle-settled`（60 秒后渲染计划已停循环动画）30 秒采样 **0.16%** / **82.2 MB**。证据 JSON 在仓库外 `D:\Coding\Runtime\LittleTomato-measure-evidence\idle-20261227-013011.json`；**非 release**，多屏 / DPI 未覆盖，窗口出现时间不等于首帧就绪。
+- **真实环境端到端复验三次**（各自独立隔离目录）：预置一条 25 分钟已完成专注与 `completed` 快照后启动真实 debug 应用，`growth.state` 均为成长 25 / 精力 55 / 完成专注 1 / 去重 1 条，重启后累计不变（幂等）；`onboarding.state` 的 launches 递增（3/3/2）；`ui.ambient` 记录 `time_of_day_late_night:2026-12-27`。第三次与最终 idle 采样都跑在无障碍修复后的构建上。
+- 自动化：`npm test` 365/365（`235ce08` 时点；抽出引导门禁 / 成长同步纯模块后 392/392）、`npm run check:lines` 427、`npm run check:gates`、`cargo test` 70、`npm run build` 全绿。
 
 ### 工程与验证
 
-- 新增 `scripts/check-gates.mjs` 与 `npm run check:gates`：本地优先禁词（localStorage / fetch / 远程 URL / eval 等）、素材预算、依赖白名单、文案登记基线（422 条）、25 位角色调色板覆盖。实测 `src/assets` 55 个文件 6.36 MB，`art-source` 17 个画稿文件 25.36 MB（不入安装包）。
-- 新增 `scripts/measure-idle.ps1` 与 `npm run measure:idle`：分"可见待机"与"idle-settle"两段各 30 秒采样 CPU / 内存，证据 JSON 写入独立的证据目录；该脚本尚未在最终产物上运行，本轮没有实测数字。
-- 真实环境验证（隔离运行目录）：预置一条刚完成的 25 分钟专注历史后启动 debug 应用，`settings` 表写入了 `growth.state`（成长 25、精力 55、完成专注 1、去重集合 1 条）、`onboarding.state`（启动 3 次）与 `ui.ambient`（`time_of_day_late_night:2026-12-27`）；重复启动后累计值不变。
-- 自动化：`npm run check`（tsc）、`npm test`（提交时点 332/332）、`npm run check:lines` 422 条、`npm run check:gates`、`cargo test` 67 项、`npm run build` 全绿。
-- 未验收：界面目视（应用访问授权请求超时，没有真实窗口截图）；动作与表情差分素材因图像生成接口鉴权失败（401）没有新增；idle 占用测量未跑。
+- 新增 `scripts/check-gates.mjs` 与 `npm run check:gates`：本地优先禁词（localStorage / fetch / 远程 URL / eval 等）、素材预算、依赖白名单、文案登记基线（427 条）、25 位角色调色板覆盖。实测 `src/assets` 55 个文件 6.36 MB，`art-source` 17 个画稿文件 25.36 MB（不入安装包）。
+- 新增 `scripts/measure-idle.ps1` 与 `npm run measure:idle`：分"可见待机"与"idle-settle"两段各 30 秒采样 CPU / 内存，证据 JSON 写入独立的证据目录；已在 debug 构建上跑通，数字见「无障碍与实测」。
+- 自动化：`npm run check`（tsc）、`npm test`（提交时点 332/332；尾段 365/365，抽出纯模块后 392/392）、`npm run check:lines` 427 条、`npm run check:gates`、`cargo test` 70 项、`npm run build` 全绿。
+- 未验收：真实窗口目视（应用访问授权请求超时，没有真实窗口截图，只有无头 Edge 二次拍摄）；动作与表情差分素材因图像生成接口鉴权失败（401）没有新增；release 构建的 idle 占用与多屏 / DPI 未测。
 
 ### 原创角色美术资产准备
 

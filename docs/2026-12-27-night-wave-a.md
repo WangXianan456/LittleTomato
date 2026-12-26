@@ -6,7 +6,7 @@
 
 本夜第一波（W-A）就是接线：给前端一份可持久化的状态读写能力，把成长、首次引导、休息仪式、三态陪伴与环境反应接进真实窗口，让"真正完成一轮"这件事真的改变桌宠的状态。
 
-相关提交：`19e179d`（起点合并）、`aa263fa`、`ca81fcb`、`c5a3467`、`07f6b2c`、`1802efa`、`8288978`；尾段另有 `280107d`（无障碍修复）与 `235ce08`（按需轮询、角色心情滤镜、状态存储恢复期测试）。
+相关提交：`19e179d`（起点合并）、`aa263fa`、`ca81fcb`、`c5a3467`、`07f6b2c`、`1802efa`、`8288978`；尾段另有 `280107d`（无障碍修复）、`235ce08`（按需轮询、角色心情滤镜、状态存储恢复期测试）与 `a946d6c`（引导门禁 / 成长同步抽成纯模块）。
 
 ## 范围
 
@@ -63,14 +63,14 @@
   - 只在安全时刻弹出：专注进行中、暂停或已完成、有待处理提醒、打盹、全屏、安静时段都不打扰；`in_progress` 且 `launches > 3` 之后不再弹；
   - Esc 只收起本轮、不写任何状态；点「先跳过」才真正 `skip_all`；
   - 末步「开始专注」沿用计时器当前允许的动作；
-  - 询问目前只外露「开机自启」：`telemetry` 与 `rating` 在仓库里没有可执行的动作（既没有评分入口，也没有遥测实现），`App.tsx` 在 gate 之后直接丢弃非 `autostart` 的询问，不记录、不出界面。
+  - 询问目前只外露「开机自启」：`telemetry` 与 `rating` 在仓库里没有可执行的动作（既没有评分入口，也没有遥测实现），门禁的 `allowedAsks` 只放行 `autostart`，其余询问不出界面、不记录。
   - 「开机自启」会调用 `save_settings` 真正生效，若返回警告（例如系统不允许注册自启）则不记答案，下次还能再问；其余询问的答案仍只记在本机 `onboarding.state`。
 
 ### 三态陪伴与环境反应
 
 - `src/companionWiring.ts`：把计时状态、安静时段、presence、待处理提醒汇总成 `decideCompanion` 的输入，再翻译成四个开关 `speech` / `reminder` / `reaction` / `ambient` 与一个三态 `mode`。非法输入遵循 `companion.ts` 的 fail-closed（四个开关全 false），不抛异常。
 - `src/ambientWiring.ts`：`ambientCandidate` 只挑选已知字段调用 `evaluateAmbient`，`suppressed` 由陪伴开关决定；`ambientBubble` 只从 `ambientUiLines` 取已登记短句；`rememberReaction` 去重并保留最近 20 条。
-- `src/App.tsx`：每秒轮询后评估一次；里程碑反应才展开信息栏，时段反应只闪一下、不主动弹开；播放一次性反应动画前先解除 `renderPaused`，否则动画会在 settle 后停住。
+- `src/App.tsx`：每次状态轮询后评估一次（轮询间隔由尾段的 `polling.ts` 按可见性 / 聚焦 / settle / 动作中决定）；里程碑反应才展开信息栏，时段反应只闪一下、不主动弹开；播放一次性反应动画前先解除 `renderPaused`，否则动画会在 settle 后停住。
 
 ### 渲染计划与 reduced-motion
 
@@ -83,6 +83,14 @@
 - `src/polling.ts`：只做一次的纯决策 `pollDelay(context)`，不读时钟、不调度。优先级从高到低：动作/ IPC 未完成 `busy` → 500 ms；窗口不可见 `hidden` → 5000 ms；渲染计划已 settle `settled` → 3000 ms；可见且聚焦 → 1000 ms、可见但失焦 → 1500 ms。非法或缺失输入回退 1000 ms（`active`），既不会误判成 hidden 把循环饿死，也不会误判成 busy 空转。
 - `nextPollState(context, plan)` 只清 `busy`，`hidden` / `settled` / `focused` 原样带过去；调度、取消与清理仍由调用方负责。
 - `src/App.tsx` 的接线：`hidden` 取全屏 / 自动隐藏 / `document.visibilityState`，`settled` 取 `renderPaused`，`busy` 取 `acting || polling`，`focused` 取 `document.hasFocus()`；每次刷新后按 `plan.delayMs` 重新 `setTimeout`，刷新开始时先取消待执行的那一次。原来自 1 秒固定轮询改成按需轮询。
+
+### 引导门禁与成长同步的纯模块（W-F）
+
+- `src/onboardingGate.ts`：`gateOnboardingPrompt(input)` 把原先内联在 `App.tsx` effect 里的门禁判断收成一个纯函数。输入是持久化状态、store 是否就绪、本轮是否被 Esc 收起、计时状态/阶段、提醒是否待处理、窗口是否隐藏、安静时段、是否超过"连续 3 次启动"上限、允许外露的询问白名单与 `nowMs`。
+- 门禁顺序固定（状态 → store → 本轮收起 → 计时 → 提醒 → 可见性 → 安静时段 → nag 上限 → 询问白名单），结果用稳定的英文 `suppressedBy` 码诊断（`missing_state` / `stores_not_ready` / `dismissed` / `timer_busy` / `reminder_pending` / `hidden` / `quiet_hours` / `nag_limit` / `ask_not_actionable`），不抛异常、不改入参。`quietHoursActive()` 单独导出，支持跨午夜窗口（`start > end`）。
+- `src/growthSync.ts`：`growthFromRecords({ current, ambient, records })` 把"最近 7 天完成记录 → 成长事件 → 应用 → 至多一条庆祝"收成纯函数。按 records 给定顺序逐条结算，已应用的 id 跳过；一次同步最多产出一个庆祝（阶段升级优先于首个专注）；只有真正应用了新事件才裁剪去重集合并更新 `ambient.lastFocusCompletedAt`；`applied=false` 时调用方不保存。
+- `src/App.tsx` 只剩一次纯调用加"读取 / 保存 / 展示庆祝"的副作用；`allowedAsks` 显式只留 `["autostart"]`，原来那段"非 autostart 直接丢弃"的临时补丁并入模块。
+- 两个模块合计新增 **27 项**测试（`onboardingGate` 12 项、`growthSync` 15 项），覆盖注入时钟、坏输入 fail-closed、跨午夜安静时段、幂等跳过与庆祝优先级。
 
 ## 不变量与安全边界
 
@@ -108,7 +116,7 @@
 7. **引导进度条语义**：`aria-label` 改用登记文案 `progressLabel`（「引导进度」），新增 `stepOf(index, total)` 作为 `aria-valuetext`（「第 N 步，共 M 步」）。
 8. **仪式面板整窗命中层**：新增透明 `.rest-ritual-backdrop`（`data-hit="0"`）盖住整窗，点面板外不再穿透到桌宠/桌面；面板本体仍是 `data-hit="20"`。
 9. **设置「成长」页标题关联**：外层 `<section aria-labelledby="growth-heading">` 配合 `GrowthPanel` 的 `headingId` 入参，标题 `h2` 有稳定 id（外部不传时退回 `useId()`）。
-10. **遥测 / 评分询问先不外露**：两者没有可执行动作，`App.tsx` 只放行 `autostart`；文案登记基线随 `progressLabel` / `stepOf` 同步到 427（`tests/lines.test.mjs` 与 `scripts/check-gates.mjs`）。
+10. **遥测 / 评分询问先不外露**：两者没有可执行动作，`App.tsx` 传给门禁的 `allowedAsks` 只留 `autostart`；文案登记基线随 `progressLabel` / `stepOf` 同步到 427（`tests/lines.test.mjs` 与 `scripts/check-gates.mjs`）。
 
 核对方式：对比度按 CSS 变量取值算相对亮度比（本地脚本，与浏览器无关）；布局与命中层由 `.tmp/night-visual/v2/` 的无头 Edge 探针复核（见 W-B 记录）。**真实 WebView2 窗口与读屏软件未实测**，见"未验收项"。
 
@@ -117,7 +125,7 @@
 | 检查 | 命令 | 结果 |
 |---|---|---|
 | TypeScript | `npm run check` | 通过（`tsc --noEmit`） |
-| 单元测试 | `npm test` | 提交 `f476cfe` 时点 **332 / 332** 通过；本轮尾段在 `235ce08` 上实跑为 **365 / 365**，0 失败（新增 `polling` 16 项、`characterMood` 8 项与既有 W-C 用例） |
+| 单元测试 | `npm test` | 提交 `f476cfe` 时点 **332 / 332** 通过；本轮尾段在 `235ce08` 上为 **365 / 365**（新增 `polling` 16 项、`characterMood` 8 项与既有 W-C 用例），`a946d6c` 再新增 27 项后实跑 **392 / 392**，0 失败 |
 | 文案登记 | `npm run check:lines` | `Content table OK: 427 entries checked.` |
 | 工程闸门 | `npm run check:gates` | 通过（55 文件 6.36 MB / 25 位角色调色板，详见 W-B 记录） |
 | Rust 测试 | `cargo test --manifest-path src-tauri/Cargo.toml` | **70 项通过**，0 失败（含 `state_store` 8 项，其中 3 项为恢复期行为） |
@@ -125,7 +133,7 @@
 
 ## 真实环境验证证据
 
-在三个互相独立的隔离运行目录里重复同一套端到端复验（`D:\Coding\Runtime\LittleTomato-night-e2e`、`-e2e2`、`-e2e3`，均为临时目录、不入库）。每次预置：
+真实 debug 构建 + 隔离运行目录，共复验三次（`D:\Coding\Runtime\LittleTomato-night-e2e`、`-e2e2`、`-e2e3`，均为临时目录、不入库）。每次预置：
 
 - `timer_history` 一行：`focus / 1500 / 1500 / completed=1`，`ended_at` 为当刻（三次分别为 1798302822 / 1798304226 / 1798306188）；
 - `timer_state` 快照写成 `completed`（`elapsedMs=1500000`、`remainingSeconds=0`）。
@@ -142,8 +150,8 @@ ui.ambient       = {"schemaVersion":1,"value":{"schemaVersion":1,"seenReactionKe
 - 三次的 `growth` 都是 25、`focusCompleted` 都是 1、`appliedEventIds` 都只有 1 条——重启与重复轮询都没有重复计数（幂等成立）。
 - `onboarding.state.launches` 三次分别为 3 / 3 / 2：每次启动 +1；第三次目录只启动两次，正好用来核对"重启后 launches 递增、成长数字不变"。
 - `ui.ambient` 三次都记下 `time_of_day_late_night:2026-12-27`，且 `lastReactionAt` 早于 `lastFocusCompletedAt`，说明"深夜"这条环境反应在真实应用里命中并落库。
-- 引导仍停在 `in_progress / stepIndex 0`：验证时没有真人点过三步引导，所以三个询问没有出现（`askResponses` 为空）。这是"没有 UI 交互"的直接结果，不是缺陷。
-- 三次覆盖到 a11y 修复后的构建：第三次（01:29:44）与最终 idle 采样（01:31:58）都跑在 `280107d`（01:28:36）之后重新编译的 debug 产物上（`D:\Coding\Build\Cargo\debug\little-tomato.exe` 时间 01:29:02）。01:44 的 `235ce08`（按需轮询 / 心情滤镜）晚于这次运行，**没有被端到端复验覆盖**。
+- 引导仍停在 `in_progress / stepIndex 0`：验证时没有真人点过三步引导，所以没有任何询问出现（`askResponses` 为空）。这是"没有 UI 交互"的直接结果，不是缺陷。
+- 三次覆盖到 a11y 修复后的构建：第三次（01:29:44）与最终 idle 采样（01:31:58）都跑在 `280107d`（01:28:36）之后重新编译的 debug 产物上（`D:\Coding\Build\Cargo\debug\little-tomato.exe` 时间 01:29:02）。`235ce08`（01:44）与 `a946d6c`（01:54）都晚于这次运行，**没有被端到端复验覆盖**；两者都没有改动 `state_get` / `state_set` 的读写路径。
 
 说明：以上是只读打开隔离目录 SQLite 得到的结果，数据库文件没有被本文档修改；目录本身是临时产物，不随仓库提交。
 
