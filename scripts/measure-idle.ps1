@@ -1,10 +1,14 @@
-# 小番茄空闲占用测量：可见待机与 idle-settle 两种状态下的 CPU / 内存。
+# Little Tomato idle footprint measurement.
 #
-# 用法（先构建 debug 产物）：
+# Measures CPU and memory in two phases:
+#   1. visible-idle  - the pet is visible and its idle breathing animation runs.
+#   2. idle-settled  - after IDLE_SETTLE_MS the render plan pauses looping CSS animations.
+#
+# Usage (ASCII-only on purpose: Windows PowerShell reads BOM-less UTF-8 as ANSI):
 #   npm run tauri build -- --debug --no-bundle
 #   powershell -ExecutionPolicy Bypass -File scripts\measure-idle.ps1
 #
-# 证据写入 $env:LITTLE_TOMATO_MEASURE_DIR（默认 D:\Coding\Runtime\LittleTomato-measure）。
+# Evidence JSON is written to D:\Coding\Runtime\LittleTomato-measure-evidence.
 param(
   [string]$ExePath = 'D:\Coding\Build\Cargo\debug\little-tomato.exe',
   [int]$WarmupSeconds = 12,
@@ -19,17 +23,16 @@ New-Item -ItemType Directory -Force -Path $evidenceDir | Out-Null
 $stamp = Get-Date -Format 'yyyyMMdd-HHmmss'
 $reportPath = Join-Path $evidenceDir "idle-$stamp.json"
 
-function Get-CpuPercent($process, $seconds, $label) {
+function Measure-Phase($process, $seconds, $label) {
   $startCpu = $process.TotalProcessorTime.TotalSeconds
-  $startMem = $process.WorkingSet64
-  $peakMem = $startMem
+  $peakMem = $process.WorkingSet64
   $samples = 0
   $deadline = (Get-Date).AddSeconds($seconds)
   while ((Get-Date) -lt $deadline) {
     Start-Sleep -Seconds 1
     $process.Refresh()
-    if ($process.HasExited) { throw "进程在采样期间退出（$label）" }
-    $peakMem = [Math]::Max($peakMem, $process.WorkingSet64)
+    if ($process.HasExited) { throw "process exited during $label" }
+    if ($process.WorkingSet64 -gt $peakMem) { $peakMem = $process.WorkingSet64 }
     $samples++
   }
   $elapsed = [Math]::Max(1, $samples)
@@ -50,21 +53,28 @@ New-Item -ItemType Directory -Force -Path $runtimeDir | Out-Null
 $env:LITTLE_TOMATO_RUNTIME_DIR = $runtimeDir
 $started = Get-Date
 $app = Start-Process -FilePath $ExePath -ArgumentList '--runtime-dir', $runtimeDir -PassThru
+$launchDeadline = (Get-Date).AddSeconds(30)
+while ((Get-Date) -lt $launchDeadline) {
+  Start-Sleep -Milliseconds 200
+  $app.Refresh()
+  if ($app.HasExited) { throw 'app exited before showing a window' }
+  if ($app.MainWindowHandle -ne 0) { break }
+}
+$launchToWindowMs = [Math]::Round(((Get-Date) - $started).TotalMilliseconds)
 Start-Sleep -Seconds $WarmupSeconds
-if ($app.HasExited) { throw "应用在预热阶段退出" }
+if ($app.HasExited) { throw 'app exited during warmup' }
 $app.Refresh()
-$launchMs = [Math]::Round(((Get-Date) - $started).TotalMilliseconds)
-$visible = Get-CpuPercent $app $SampleSeconds 'visible-idle'
+$visible = Measure-Phase $app $SampleSeconds 'visible-idle'
 $settleDelay = [Math]::Max(0, $SettleAfterSeconds - $WarmupSeconds - $SampleSeconds)
 if ($settleDelay -gt 0) { Start-Sleep -Seconds $settleDelay }
 $app.Refresh()
-$settled = Get-CpuPercent $app $SampleSeconds 'idle-settled'
+$settled = Measure-Phase $app $SampleSeconds 'idle-settled'
 $result = [pscustomobject]@{
   measuredAt = (Get-Date).ToString('o')
   exe = $ExePath
-  launchToReadyMs = $launchMs
+  launchToWindowMs = $launchToWindowMs
   phases = @($visible, $settled)
-  note = 'CPU 百分比按单核计（cpuSeconds / 采样秒数）；idle-settled 阶段桌宠循环动画已被 render plan 暂停。'
+  note = 'CPU percentage is per single core (cpuSeconds / sampled seconds). The idle-settled phase begins after the render plan pauses looping CSS animations.'
 }
 $result | ConvertTo-Json -Depth 4 | Set-Content -Path $reportPath -Encoding utf8
 $result | ConvertTo-Json -Depth 4

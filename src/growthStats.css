@@ -1,0 +1,188 @@
+/* Growth summary card for the settings "Stats" tab (Wave C).
+ *
+ * Visual language follows the existing .settings-card / .stats-card blocks in
+ * SettingsPanel.css without editing that file: same 15px radius, 1px border, card
+ * surface and light/dark theme tokens. Theme variables are declared here with light
+ * fallbacks, so the card also looks right if it is rendered outside .settings-app;
+ * the [data-theme="dark"] rules override them when the settings window turns dark.
+ *
+ * Only the energy meter animates (width), and it stops under prefers-reduced-motion.
+ * The card holds no interactive controls, so no focus styles are needed.
+ */
+
+.growth-stats-card {
+  --page: #faf7f2;
+  --card: #fffdf9;
+  --text: #493a32;
+  --muted: #84766b;
+  --line: #e9e1d7;
+  --accent: #c84035;
+  --soft: #f9e9df;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-bottom: 12px;
+  padding: 17px 19px;
+  border: 1px solid var(--line);
+  border-radius: 15px;
+  background: var(--card);
+  color: var(--text);
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.growth-stats-card[data-theme="dark"],
+[data-theme="dark"] .growth-stats-card {
+  --page: #252522;
+  --card: #30302b;
+  --text: #f1e9df;
+  --muted: #b7ada0;
+  --line: #48453e;
+  --accent: #ff9281;
+  --soft: #48332d;
+  color-scheme: dark;
+}
+
+/* Header: registered card title + subtitle on the left, stage pill on the right. */
+.growth-stats-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px;
+}
+
+.growth-stats-heading-text {
+  min-width: 0;
+}
+
+.growth-stats-heading h3 {
+  margin: 0 0 4px;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.growth-stats-subtitle {
+  margin: 0;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.6;
+}
+
+.growth-stats-stage {
+  flex: none;
+  padding: 4px 11px;
+  border-radius: 20px;
+  background: var(--soft);
+  color: var(--accent);
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.growth-stats-note {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.7;
+}
+
+/* Counts: completed focus, completed break and accumulated growth, all tabular. */
+.growth-stats-counts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(86px, 1fr));
+  gap: 10px;
+}
+
+.growth-stats-count {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  background: var(--page);
+}
+
+.growth-stats-count strong {
+  font-size: 19px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+}
+
+.growth-stats-count small {
+  color: var(--muted);
+  font-size: 10px;
+  line-height: 1.5;
+  white-space: nowrap;
+}
+
+/* Energy meter: label + value on one line, then a thin progress track. */
+.growth-stats-energy {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.growth-stats-energy-heading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.growth-stats-energy-value {
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.growth-stats-energy-track {
+  position: relative;
+  height: 9px;
+  border-radius: 20px;
+  background: var(--soft);
+  overflow: hidden;
+}
+
+.growth-stats-energy-fill {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--accent);
+  transition: width 0.2s ease;
+}
+
+/* Low energy: the same accent highlight as the growth panel's rest hint. */
+.growth-stats-card[data-needs-rest="true"] .growth-stats-gentle {
+  color: var(--accent);
+}
+
+.growth-stats-gentle {
+  margin: 0;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.7;
+}
+
+@media (max-width: 560px) {
+  .growth-stats-heading {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .growth-stats-stage {
+    align-self: flex-start;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .growth-stats-energy-fill {
+    transition: none;
+  }
+}

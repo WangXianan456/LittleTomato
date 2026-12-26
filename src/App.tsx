@@ -326,6 +326,23 @@ function App() {
     return () => window.clearInterval(interval);
   }, [ritual === null, ritual?.status]);
 
+  // 仪式收尾时把结果说给用户听：完成是件值得看见的小事，提前结束也不留遗憾。
+  const previousRitualStatus = useRef<string | null>(null);
+  useEffect(() => {
+    const status = ritual?.status ?? null;
+    const previous = previousRitualStatus.current;
+    previousRitualStatus.current = status;
+    if (previous === "running" && status === "completed") {
+      setRenderPaused(false);
+      setMessage(restRitualLines.completedMessage);
+      setReaction("wave");
+      window.clearTimeout(reactionTimer.current);
+      reactionTimer.current = window.setTimeout(() => setReaction(null), 2200);
+    } else if (previous === "running" && status === "ended") {
+      setMessage(restRitualLines.endedMessage);
+    }
+  }, [ritual?.status]);
+
   function applyOnboarding(event: OnboardingEvent, base?: OnboardingState) {
     const current = base ?? onboardingRef.current;
     if (!current) return;
