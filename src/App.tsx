@@ -125,6 +125,8 @@ function App() {
   const interacting = useRef(false);
   const [storesReady, setStoresReady] = useState(false);
   const [persistError, setPersistError] = useState(false);
+  /** 按 store 记录写失败，避免一个 store 的成功把另一个 store 的错误提示擦掉。 */
+  const persistFailures = useRef<Set<string>>(new Set());
   const [celebration, setCelebration] = useState<CelebrationMoment | null>(null);
   /** Esc 只收起本轮引导，不写任何状态；真正的“跳过”必须由用户点按钮。 */
   const onboardingDismissedRef = useRef(false);
@@ -135,6 +137,18 @@ function App() {
   function applyRenderPaused(value: boolean) {
     renderPausedRef.current = value;
     setRenderPaused(value);
+  }
+
+  /** 任一 store 读失败（拒绝覆盖）或写失败都会一直显示提示，直到对应 store 恢复。 */
+  function refreshPersistError() {
+    const fellBack = growthStore.health().fellBack || onboardingStore.health().fellBack || ambientStore.health().fellBack;
+    setPersistError(fellBack || persistFailures.current.size > 0);
+  }
+
+  function reportPersist(source: string, ok: boolean) {
+    if (ok) persistFailures.current.delete(source);
+    else persistFailures.current.add(source);
+    refreshPersistError();
   }
   useEffect(() => { setMessage(characterLines[character.id]?.greeting ?? characterLines.tomato.greeting); setReaction(null); }, [character]);
   useEffect(() => () => window.clearTimeout(reactionTimer.current), []);
@@ -168,7 +182,7 @@ function App() {
       applyOnboarding({ type: "launch" }, storedOnboarding);
     }
     // 读失败时 store 会拒绝后续写入，界面必须能看到“没有保存成功”，而不是静默清零。
-    setPersistError(growthStore.health().fellBack || onboardingStore.health().fellBack || ambientStore.health().fellBack);
+    refreshPersistError();
   }
 
   useEffect(() => {
@@ -220,7 +234,7 @@ function App() {
       allowedAsks: ["autostart"],
       nowMs: Date.now(),
     });
-    if (!decision.prompt) { setOnboardingPrompt(null); return; }
+    if (!decision.prompt) { promptKeyRef.current = ""; setOnboardingPrompt(null); return; }
     const view = onboardingView(decision.prompt);
     // 轮询每秒都会重算；内容不变时不要制造新对象，避免每秒无谓重渲染。
     const key = JSON.stringify(view);
@@ -316,15 +330,15 @@ function App() {
         if (!result.applied) return;
         growthRef.current = result.state;
         setGrowth(result.state);
-        growthStore.save(result.state).then(() => setPersistError(false)).catch(() => setPersistError(true));
+        growthStore.save(result.state).then(() => reportPersist("growth", true)).catch(() => reportPersist("growth", false));
         if (result.moment) { setCelebration(result.moment); setExpanded(true); }
         if (result.lastFocusAtMs !== null) {
           ambientRef.current = result.ambient;
           setAmbientHistory(result.ambient);
-          ambientStore.save(result.ambient).then(() => setPersistError(false)).catch(() => setPersistError(true));
+          ambientStore.save(result.ambient).then(() => reportPersist("ambient", true)).catch(() => reportPersist("ambient", false));
           applyOnboarding({ type: "focus_completed", nowMs: result.lastFocusAtMs });
         }
-      } catch { /* 读取历史失败时下一次轮询会重试 */ }
+      } catch { /* 读取失败不会自动重试；下一次完成或重启会用 7 天回看补上。 */ }
     })();
   }, [timer?.status, timer?.phase, storesReady]);
 
@@ -360,7 +374,7 @@ function App() {
     const next = reduceOnboarding(current, event);
     onboardingRef.current = next;
     setOnboarding(next);
-    onboardingStore.save(next).then(() => setPersistError(false)).catch(() => setPersistError(true));
+    onboardingStore.save(next).then(() => reportPersist("onboarding", true)).catch(() => reportPersist("onboarding", false));
   }
 
   function updateRenderPlan(snapshot: Snapshot, currentPresence: Presence | null) {
@@ -420,7 +434,7 @@ function App() {
     };
     ambientRef.current = next;
     setAmbientHistory(next);
-    ambientStore.save(next).then(() => setPersistError(false)).catch(() => setPersistError(true));
+    ambientStore.save(next).then(() => reportPersist("ambient", true)).catch(() => reportPersist("ambient", false));
   }
 
   function onboardingPrimary() {
@@ -459,10 +473,10 @@ function App() {
       try {
         const result = await invoke<{ settings: Settings; warning: string | null }>("save_settings", { settings: { ...settingsRef.current, launchOnStartup: true } });
         // 没真正生效（例如此系统不允许注册自启）就不记答案，下次还能再问，也不会误导。
-        if (result.warning) { setPersistError(true); return; }
+        if (result.warning) { reportPersist("settings", false); return; }
         setSettings(result.settings);
-        setPersistError(false);
-      } catch { setPersistError(true); return; }
+        reportPersist("settings", true);
+      } catch { reportPersist("settings", false); return; }
     }
     applyOnboarding({ type: "ask_response", ask: view.ask, response: "accepted" });
   }
@@ -543,11 +557,12 @@ function App() {
   const reminderDue = reminder?.status === "pending";
   const sleeping = Boolean(presence?.sleeping) && !reminderDue;
   const snooze = reminder ? snoozeSummary(reminder) : null;
-  const speech = error || persistError ? speechLines.error : timer?.recovery ? recoveryMessage(timer.recoveryReason) : completed ? (timer.phase === "focus" ? speechLines.focusCompleted : speechLines.restCompleted) : reaction ? message : sleeping ? speechLines.sleeping : running ? (timer.phase === "focus" ? speechLines.focusing : speechLines.resting) : message;
+  const storeIssue = growthStore.health().fellBack || onboardingStore.health().fellBack || ambientStore.health().fellBack;
+  const speech = error || persistError ? (storeIssue ? speechLines.storageIssue : speechLines.error) : timer?.recovery ? recoveryMessage(timer.recoveryReason) : completed ? (timer.phase === "focus" ? speechLines.focusCompleted : speechLines.restCompleted) : reaction ? message : sleeping ? speechLines.sleeping : running ? (timer.phase === "focus" ? speechLines.focusing : speechLines.resting) : message;
   const action = timer ? primaryAction(timer) : { action: "start", label: "准备中" };
 
   return (
-    <main ref={root} className={`pet-window ${expanded ? "is-expanded" : "is-compact"} ${reducedMotion ? "reduce-motion" : ""}`} data-theme={theme} data-sleeping={sleeping ? "true" : "false"} data-render-paused={renderPaused ? "true" : "false"} style={{ "--pet-scale": settings.petSize / 160 } as React.CSSProperties}
+    <main ref={root} className={`pet-window ${expanded ? "is-expanded" : "is-compact"} ${reducedMotion ? "reduce-motion" : ""}`} data-theme={theme} data-sleeping={sleeping ? "true" : "false"} data-render-paused={renderPaused ? "true" : "false"} data-celebration={celebration ? "true" : "false"} style={{ "--pet-scale": settings.petSize / 160 } as React.CSSProperties}
       onPointerDownCapture={() => { lastActivity.current = performance.now(); interacting.current = true; applyRenderPaused(false); }}
       onPointerMove={() => { lastActivity.current = performance.now(); applyRenderPaused(false); }}
       onPointerUpCapture={() => { lastActivity.current = performance.now(); interacting.current = false; applyRenderPaused(false); }}
@@ -616,7 +631,7 @@ function App() {
         <p className="interaction-hint">点击角色也能摸摸它，按住可以拖动。<br />互动不会暂停或重置你的计时。</p>
       </section>}
       </div>
-      {celebration && <CelebrationView celebration={celebration} reducedMotion={reducedMotion} onDone={() => { setCelebration(null); focusPet(); }} />}
+      {celebration && <CelebrationView celebration={celebration} reducedMotion={reducedMotion} onDone={() => { setCelebration(null); if (document.hasFocus()) focusPet(); }} />}
       {onboardingPrompt && <OnboardingPanel view={onboardingPrompt} onPrimary={onboardingPrimary} onSecondary={onboardingSecondary} onAccept={onboardingAccept} onDecline={onboardingDecline} onEscape={onboardingEscape} />}
       {ritual && <RestRitualPanel view={restRitualView(ritual)} reducedMotion={reducedMotion} onSkipStep={() => setRitual(current => (current ? skipRestRitualStep(current) : current))} onFinishEarly={() => setRitual(current => (current ? finishRestRitual(current, "ended") : current))} onRestart={() => setRitual(startRestRitual())} onDone={() => { setRitual(null); focusPet(); }} />}
       {quit && <ConfirmDialog title="退出小番茄" confirmLabel="保存并退出" onCancel={() => setQuit(false)} onConfirm={() => void invoke("quit_app").catch(() => setError(true))}>先休息一下？计时进度会保存，下次回来可以继续。</ConfirmDialog>}

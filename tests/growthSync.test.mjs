@@ -362,7 +362,8 @@ test("corrupt or missing input returns a safe no-op result instead of throwing",
 test("the dedupe list is trimmed only when events were really applied", () => {
   const ids = Array.from({ length: APPLIED_EVENT_ID_LIMIT + 5 }, (_, index) => `history:${1000 + index}:focus:60`);
   const current = stateWith({ growth: 25, energy: 55, focusCompleted: 1, appliedEventIds: ids });
-  const seen = ids.map((_, index) => record("focus", 60, 1000 + index));
+  // 一个很窄的窗口（三条记录）：去重集合里的旧 id 可以安全裁剪到上限。
+  const seen = [0, 1, 2].map(index => record("focus", 60, 1000 + index));
 
   const allSeen = sync(current, ambientWith(), seen);
   assert.equal(allSeen.applied, false);
@@ -492,4 +493,38 @@ test("growthSync.ts stays a pure, dependency-light module", () => {
   assert.deepEqual(specifiers, ["./celebrationMoments.ts", "./growth.ts", "./growthStore.ts"], "only the growth modules may be imported");
   assert.equal(CJK.test(source), false, "growthSync.ts must not hardcode user-facing copy");
   assert.match(source, /export function growthFromRecords/);
+});
+
+test("a 7-day window wider than the dedupe limit never re-applies trimmed records", () => {
+  // 206 条完成行 > 200 条去重上限：旧实现会在下一轮把被裁掉的 6 条当成新事件再次计入。
+  const records = Array.from({ length: 206 }, (_, index) => focus(25, 2_000_000_000 + index));
+  const current = stateWith({
+    growth: 0,
+    energy: 60,
+    focusCompleted: 200,
+    appliedEventIds: records.slice(0, 200).map(idOf),
+  });
+  const ambient = ambientWith();
+
+  const first = growthFromRecords({ current, ambient, records });
+  assert.equal(first.applied, true);
+  assert.equal(first.state.growth, 6 * 25, "only the six unseen records grow the pet");
+  assert.equal(first.state.focusCompleted, 206);
+  assert.ok(
+    first.state.appliedEventIds.length >= records.length,
+    `the window's ids must survive trimming (got ${first.state.appliedEventIds.length})`,
+  );
+  assert.ok(records.every(item => first.state.appliedEventIds.includes(idOf(item))), "every window id is remembered");
+
+  // 第二轮观察同一批记录：必须完全是 no-op。
+  const second = growthFromRecords({ current: first.state, ambient: first.ambient, records });
+  assert.equal(second.applied, false);
+  assert.equal(second.state.growth, first.state.growth);
+  assert.equal(second.state.focusCompleted, first.state.focusCompleted);
+  assert.equal(second.lastFocusAtMs, null);
+  assert.equal(second.moment, null);
+
+  // 第三轮：再确认去重集合在窗口 > limit 时仍完整保留（不被 200 条上限裁掉）。
+  const third = growthFromRecords({ current: second.state, ambient: second.ambient, records });
+  assert.equal(third.applied, false);
 });

@@ -9,7 +9,7 @@
  * 4. 文案登记：`validateContent()` 无问题，且登记总数不低于约定基线。
  * 5. 角色覆盖：25 位伙伴都有调色板，变量键齐全。
  */
-import { readFileSync, readdirSync, statSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
@@ -46,27 +46,43 @@ function budget(label, files, { totalBytes, fileBytes }) {
   return total;
 }
 
-// 1. 本地优先
+// 1. 本地优先（源码、样式、HTML 与 public 静态资源都算；目录缺失直接失败，
+//    避免把 src/ 改名后闸门静默通过）
+const srcDir = join(root, "src");
+const tauriDir = join(root, "src-tauri", "src");
+const publicDir = join(root, "public");
+for (const [label, dir] of [["src", srcDir], ["src-tauri/src", tauriDir], ["public", publicDir]]) {
+  if (!existsSync(dir)) fail(`目录缺失：${label}`);
+}
 const codeFiles = [
-  ...walk(join(root, "src")).filter(file => /\.(ts|tsx)$/.test(file) && !file.endsWith(".d.ts")),
-  ...walk(join(root, "src-tauri", "src")).filter(file => file.endsWith(".rs")),
+  ...walk(srcDir).filter(file => /\.(ts|tsx|css)$/.test(file) && !file.endsWith(".d.ts")),
+  ...walk(tauriDir).filter(file => file.endsWith(".rs")),
+  ...walk(publicDir),
+  ...readdirSync(root).filter(name => name.endsWith(".html")).map(name => join(root, name)),
 ];
-const forbidden = ["localStorage", "sessionStorage", "IndexedDB", "XMLHttpRequest", "WebSocket", "eval(", "fetch(", "http://", "https://"];
+const forbidden = ["localStorage", "sessionStorage", "IndexedDB", "XMLHttpRequest", "WebSocket", "eval(", "fetch(", "http://", "https://", "@import url(http"];
 for (const file of codeFiles) {
-  const text = readFileSync(file, "utf8");
+  // SVG 的 XML 命名空间（http://www.w3.org/...）不是网络请求，先剥掉再扫。
+  const text = readFileSync(file, "utf8").replace(/http:\/\/www\.w3\.org\/[^"'\s]*/g, "");
   for (const pattern of forbidden) {
     if (text.includes(pattern)) fail(`本地优先：${file.replace(root + "\\", "")} 出现 ${pattern}`);
   }
 }
 
 // 2. 素材预算
-const assets = walk(join(root, "src", "assets"));
+const assets = walk(join(srcDir, "assets"));
 const assetTotal = budget("src/assets", assets, { totalBytes: 8 * 1048576, fileBytes: 1.5 * 1048576 });
 notes.push(`src/assets: ${assets.length} 个文件，合计 ${(assetTotal / 1048576).toFixed(2)} MB`);
 const artSource = walk(join(root, "art-source"));
 if (artSource.length > 0) {
   const artTotal = budget("art-source", artSource, { totalBytes: 30 * 1048576, fileBytes: 3 * 1048576 });
   notes.push(`art-source: ${artSource.length} 个画稿文件，合计 ${(artTotal / 1048576).toFixed(2)} MB（不入安装包）`);
+}
+
+const publicFiles = walk(publicDir);
+if (publicFiles.length > 0) {
+  const publicTotal = budget("public", publicFiles, { totalBytes: 4 * 1048576, fileBytes: 1048576 });
+  notes.push(`public: ${publicFiles.length} 个静态文件，合计 ${(publicTotal / 1048576).toFixed(2)} MB`);
 }
 
 // 3. 依赖白名单
@@ -83,7 +99,7 @@ const importSource = relativePath => import(pathToFileURL(join(root, relativePat
 const lines = await importSource("src/lines.ts");
 const validation = lines.validateContent();
 if (validation.issues.length > 0) fail(`文案：validateContent 报告 ${validation.issues.length} 个问题，首个是 ${validation.issues[0].where}：${validation.issues[0].problem}`);
-const registered = 427;
+const registered = 428;
 if (validation.checked < registered) fail(`文案：只登记了 ${validation.checked} 条，低于基线 ${registered}（新增文案要同步登记并更新本脚本与测试基线）`);
 notes.push(`文案：${validation.checked} 条登记，0 个问题`);
 

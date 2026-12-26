@@ -102,6 +102,8 @@ export function createStateStore<T>(transport: StateTransport, spec: StateSpec<T
   let cached: T | undefined;
   let pending: Promise<T> | null = null;
   let fellBack = false;
+  /** `reload()` 自增：旧的在飞读取完成后若发现代际已变，直接丢弃并重新读取。 */
+  let generation = 0;
 
   /** 读取 + 校验一次；任何数据/传输问题都安全回退默认值，绝不抛异常。 */
   async function readOnce(): Promise<{ value: T; fellBack: boolean }> {
@@ -135,8 +137,14 @@ export function createStateStore<T>(transport: StateTransport, spec: StateSpec<T
   function load(): Promise<T> {
     if (hasCached) return Promise.resolve(cached as T);
     if (pending !== null) return pending;
+    const requestGeneration = generation;
     pending = readOnce().then(
       (result) => {
+        if (requestGeneration !== generation) {
+          // 读的过程中发生了 reload（例如备份恢复换库）：这份结果已经过期。
+          pending = null;
+          return load();
+        }
         cached = result.value;
         fellBack = result.fellBack;
         hasCached = true;
@@ -175,6 +183,7 @@ export function createStateStore<T>(transport: StateTransport, spec: StateSpec<T
   }
 
   function reload(): Promise<T> {
+    generation += 1;
     hasCached = false;
     cached = undefined;
     pending = null;

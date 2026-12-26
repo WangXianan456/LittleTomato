@@ -87,6 +87,12 @@
   pointer-events: none;
 }
 
+/* Fallback without :has(), driven by the data attribute the host already sets. */
+.pet-window.is-expanded[data-celebration="true"] .speech-bubble {
+  visibility: hidden;
+  pointer-events: none;
+}
+
 /* Small paper strips: amplitude stays tiny and the whole motion ends within 2.6s. */
 .celebration-confetti { position: absolute; z-index: 1; top: -4px; left: 6px; right: 6px; height: 0; pointer-events: none; }
 .celebration-confetti i {

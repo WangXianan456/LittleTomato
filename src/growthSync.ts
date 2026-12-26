@@ -31,6 +31,7 @@
 import { GROWTH_SCHEMA_VERSION, applyGrowthEvent, createInitialGrowthState, type GrowthState } from "./growth.ts";
 import { celebrationForFirstFocus, celebrationForStageUp, type Celebration } from "./celebrationMoments.ts";
 import {
+  APPLIED_EVENT_ID_LIMIT,
   createInitialAmbientHistory,
   growthEventFromCompletion,
   trimAppliedEventIds,
@@ -125,7 +126,8 @@ function safeResult(current: unknown, ambient: unknown): GrowthSyncResult {
  * - 庆祝只取第一个非空结果：先阶段升级，再首个专注。
  *
  * 整批没有新记录时返回 applied=false 与未裁剪的 current；有则用 trimAppliedEventIds
- * 裁剪去重集合。ambient 仅在本轮有新专注时写入 lastFocusCompletedAt。
+ * 裁剪去重集合，且保留上限不小于“本次窗口内可识别的记录条数”，保证 7 天回看里
+ * 被裁掉的旧 id 不会在下一轮重新计入。ambient 仅在本轮有新专注时写入 lastFocusCompletedAt。
  */
 export function growthFromRecords(input: GrowthSyncInput): GrowthSyncResult {
   const raw: unknown = input;
@@ -148,10 +150,14 @@ export function growthFromRecords(input: GrowthSyncInput): GrowthSyncResult {
     let applied = false;
     let lastFocusAtMs: number | null = null;
     let moment: Celebration | null = null;
+    // 窗口内可识别的记录条数：去重集合至少要保留这么多，否则 7 天回看会再次
+    // 应用被裁掉的旧 id（重度用户单窗口可能超过 200 行）。
+    let recognized = 0;
 
     for (const record of recordsRaw) {
       const event = growthEventFromCompletion(record as CompletionRecord);
       if (event === null) continue;
+      recognized += 1;
       if (state.appliedEventIds.includes(event.id)) continue;
 
       const previous = state;
@@ -172,7 +178,7 @@ export function growthFromRecords(input: GrowthSyncInput): GrowthSyncResult {
     }
 
     return {
-      state: trimAppliedEventIds(state),
+      state: trimAppliedEventIds(state, Math.max(APPLIED_EVENT_ID_LIMIT, recognized)),
       ambient: lastFocusAtMs === null ? ambient : { ...ambient, lastFocusCompletedAt: lastFocusAtMs },
       applied: true,
       lastFocusAtMs,

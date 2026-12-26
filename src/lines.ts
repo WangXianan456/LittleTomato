@@ -109,6 +109,7 @@ export const recoveryLines = {
 
 export const speechLines = {
   error: "暂时没能保存，请稍后重试。",
+  storageIssue: "存档读不出来，先按新档案继续。",
   focusCompleted: "这一轮完成啦，休息一下吧！",
   restCompleted: "休息好啦，准备开始下一轮？",
   focusing: "我会安静陪你，专心做眼前的事。",

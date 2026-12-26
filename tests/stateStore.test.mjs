@@ -266,6 +266,32 @@ test("a missing record is a clean empty store, not a fallback", async () => {
   assert.deepEqual(store.health(), { loaded: true, fellBack: false });
 });
 
+test("reload during an in-flight load discards the stale read", async () => {
+  let release;
+  const firstRead = new Promise(resolve => { release = resolve; });
+  let reads = 0;
+  const transport = {
+    async get() {
+      reads += 1;
+      if (reads === 1) { await firstRead; return envelope({ growth: 1, seen: [] }); }
+      return envelope({ growth: 99, seen: ["fresh"] });
+    },
+    async set() {},
+  };
+  const { spec } = makeSpec();
+  const store = createStateStore(transport, spec);
+
+  const stale = store.load();
+  const fresh = store.reload();
+  release();
+
+  const [staleValue, freshValue] = await Promise.all([stale, fresh]);
+  assert.equal(freshValue.growth, 99, "reload reads the archive after the swap");
+  assert.equal(staleValue.growth, 99, "a read that started before reload must not resurrect the old snapshot");
+  assert.equal((await store.load()).growth, 99);
+  assert.deepEqual(store.health(), { loaded: true, fellBack: false });
+});
+
 test("reset persists a fresh default and returns it", async () => {
   const transport = fakeTransport();
   const { spec, calls } = makeSpec();
