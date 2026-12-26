@@ -79,15 +79,19 @@ function stringEntries(value) {
   return [];
 }
 
+/**
+ * Total entries `validateContent()` must check. Update this number (and this
+ * comment) whenever a new copy table is registered, so unregistered copy
+ * cannot slip into a component as a bare string.
+ */
+const REGISTERED_CONTENT_ENTRIES = 417;
+
 test("restRitualLines is fully registered and grows the validateContent count", () => {
   const entries = stringEntries(restRitualLines);
   assert.ok(entries.length > 0);
   const { issues, checked } = validateContent();
   assert.deepEqual(issues, []);
-  // 347 entries are checked before restRitualLines: 217 for the original
-  // fifteen companions, plus 130 for the ten original companions added on
-  // 2026-12-23. Keep this baseline explicit so new copy has to be registered.
-  assert.equal(checked, 347 + entries.length);
+  assert.equal(checked, REGISTERED_CONTENT_ENTRIES);
 });
 
 test("restRitualLines passes the contract and its action labels stay short", () => {

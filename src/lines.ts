@@ -143,6 +143,74 @@ export const restRitualLines = {
   },
 } as const;
 
+/** 首次体验引导：三步介绍的标题与说明、动作标签、各类询问。 */
+export const onboardingUiLines = {
+  title: "欢迎来到小番茄",
+  subtitle: "三步就好，随时可以跳过。",
+  steps: {
+    meet_pet: { title: "认识你的伙伴", body: "它就在桌面上，点一下试试。" },
+    try_interaction: { title: "和它互动一下", body: "右键有摸摸和伸展可选。" },
+    start_first_focus: { title: "开始第一轮专注", body: "点开始，它会安静陪着你。" },
+  },
+  actions: {
+    next: "下一步",
+    startFocus: "开始专注",
+    skip: "先跳过",
+    finish: "完成",
+    accept: "好啊",
+    decline: "先不要",
+  },
+  asks: {
+    telemetry: "愿意分享匿名使用情况吗？",
+    autostart: "要我开机时自动出现吗？",
+    rating: "喜欢的话，去评个分？",
+  },
+  waiting: "这些以后再说也可以。",
+  skipped: "跳过也没关系，之后随时能看。",
+} as const;
+
+/** 成长小院的阶段名、说明与精力文案。 */
+export const growthUiLines = {
+  title: "成长小院",
+  subtitle: "专注让它长大，休息让它回能。",
+  stages: {
+    sprout: "刚冒芽",
+    leaf: "长出新叶",
+    flower: "开出小花",
+    fruit: "结出小果",
+  },
+  stageNotes: {
+    sprout: "完成第一轮专注就会长大。",
+    leaf: "再多几次专注，花苞就出来了。",
+    flower: "再坚持几轮，就能结果啦。",
+    fruit: "已经结果啦，慢慢来就好。",
+  },
+  labels: {
+    growth: "成长",
+    energy: "精力",
+  },
+  energyLow: "精力有点低，先休息一下。",
+  energyFull: "精力满格，可以开始啦。",
+  empty: "还没有记录，先做一轮专注吧。",
+} as const;
+
+/** 环境与里程碑反应：按 `AmbientReactionId` 登记的短句。 */
+export const ambientUiLines: Record<string, string> = {
+  time_of_day_morning: "早上好，今天慢慢来。",
+  time_of_day_noon: "中午啦，吃点东西吧。",
+  time_of_day_evening: "傍晚了，记得歇口气。",
+  time_of_day_late_night: "夜里了，早点休息哦。",
+  milestone_focus_1: "第一轮专注，记住这一刻。",
+  milestone_focus_10: "十轮专注，你一直在进步。",
+  milestone_focus_50: "五十轮专注，真了不起。",
+  milestone_focus_100: "一百轮专注，我们做到了。",
+  milestone_break_1: "第一次好好休息，做得好。",
+  milestone_break_10: "十次休息，身体也记得。",
+  milestone_break_50: "五十次休息，辛苦了。",
+  milestone_break_100: "一百次休息，稳稳的节奏。",
+  idle_return: "好久不见，回来啦。",
+};
+
 /** 按码点计数，emoji 不会被算成两个字符。 */
 export function lineLength(line: string) {
   return [...line].length;
@@ -216,6 +284,24 @@ export function validateContent(): { issues: LineIssue[]; checked: number } {
   }
   collectTable(restRitualLines.steps, "restRitualLines.steps", MAX_LINE_CHARS, check);
   collectTable(restRitualLines.actions, "restRitualLines.actions", MAX_SHORT_CHARS, check);
+
+  for (const [key, value] of Object.entries(onboardingUiLines)) {
+    if (typeof value === "string") check(`onboardingUiLines.${key}`, value);
+  }
+  collectTable(onboardingUiLines.steps, "onboardingUiLines.steps", MAX_LINE_CHARS, check);
+  collectTable(onboardingUiLines.actions, "onboardingUiLines.actions", MAX_SHORT_CHARS, check);
+  collectTable(onboardingUiLines.asks, "onboardingUiLines.asks", MAX_LINE_CHARS, check);
+
+  for (const [key, value] of Object.entries(growthUiLines)) {
+    if (typeof value === "string") check(`growthUiLines.${key}`, value);
+  }
+  collectTable(growthUiLines.stages, "growthUiLines.stages", MAX_SHORT_CHARS, check);
+  collectTable(growthUiLines.stageNotes, "growthUiLines.stageNotes", MAX_LINE_CHARS, check);
+  collectTable(growthUiLines.labels, "growthUiLines.labels", MAX_SHORT_CHARS, check);
+
+  for (const [key, value] of Object.entries(ambientUiLines)) {
+    check(`ambientUiLines.${key}`, value);
+  }
 
   const names = characters.map(item => item.name);
   for (const [key, template] of Object.entries(reminderTemplates)) {
