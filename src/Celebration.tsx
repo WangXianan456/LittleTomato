@@ -56,7 +56,7 @@ export default function Celebration({ celebration, reducedMotion, onDone }: {
       {/* Only the announcement text lives in the live region: the dismiss button stays
           outside it, so a status region never contains an interactive control. The
           wrapper copies the card's own grid/gap so the visible layout is unchanged. */}
-      <div className="celebration-status" role="status" aria-live="polite" aria-atomic="true" style={{ display: "grid", gap: 3 }}>
+      <div className="celebration-status" role="status" aria-live="polite" aria-atomic="true">
         <p className="celebration-title">{celebration.title}</p>
         <p className="celebration-body">{celebration.body}</p>
       </div>

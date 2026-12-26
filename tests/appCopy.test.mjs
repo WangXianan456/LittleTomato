@@ -81,8 +81,14 @@ function strippedAppSource() {
 test("App.tsx 不再内联任何中文字面量", () => {
   const source = strippedAppSource();
   assert.ok(source.includes("petWindowLines"), "App.tsx 应该从 lines.ts 的 petWindowLines 取文案");
-  const offenders = source.split("\n").filter(line => /[\u4e00-\u9fff]/.test(line));
+  // 全角标点、CJK 扩展与全角字母都算“散落文案”，不能只查基本汉字区。
+  const CJK_AND_PUNCTUATION = /[\u3000-\u303f\u3400-\u4dbf\u4e00-\u9fff\uff00-\uffef]/;
+  const offenders = source.split("\n").filter(line => CJK_AND_PUNCTUATION.test(line));
   assert.deepEqual(offenders, [], `App.tsx 仍内联中文：\n${offenders.join("\n")}`);
+  // 属性值同样必须是表里的表达式，而不是写死的字符串。
+  for (const attribute of ["aria-label=", "aria-description=", "title="]) {
+    assert.equal(source.includes(`${attribute}"`), false, `App.tsx must not hardcode ${attribute}"..."`);
+  }
 });
 
 test("petWindowLines 的计时状态词与按钮标签逐字沿用迁移前的文案", () => {
