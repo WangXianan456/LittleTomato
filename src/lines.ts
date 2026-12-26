@@ -314,6 +314,28 @@ export const petWindowLines = {
   },
 } as const;
 
+/**
+ * 设置窗口“通用”页底部的「关于小番茄」卡：标题、版本、本地优先说明与更新入口。
+ *
+ * 更新入口只是纯文本：小番茄不检查更新、不打开浏览器，也不把地址渲染成可点击链接。
+ * 地址刻意不写协议头，既避免被误点成外链，也守住本地优先的工程闸门。
+ */
+export const aboutUiLines = {
+  title: "关于小番茄",
+  versionLabel: (version: string) => `版本 ${version}`,
+  /** `getVersion()` 读不到（或超时）时显示的占位符。 */
+  unknownVersion: "—",
+  localFirst: [
+    "设置、计时和专注记录都保存在这台电脑。",
+    "不需要登录，也不会上传或同步到别处。",
+    "所有功能都在本机运行，不依赖网络。",
+  ],
+  updateNote: "新版本到发布页手动下载，覆盖安装就好。",
+  releaseLabel: "发布页",
+  releaseAddress: "github.com/WangXianan456/LittleTomato",
+  releaseHint: "更新在 Releases 页，用浏览器自己打开。",
+} as const;
+
 /** 按码点计数，emoji 不会被算成两个字符。 */
 export function lineLength(line: string) {
   return [...line].length;
@@ -465,6 +487,19 @@ export function validateContent(): { issues: LineIssue[]; checked: number } {
     check(`petWindowLines.dialogs.reset.${key}`, petWindowLines.dialogs.reset[key], MAX_SHORT_CHARS);
   }
   check("petWindowLines.dialogs.reset.body", petWindowLines.dialogs.reset.body);
+
+  check("aboutUiLines.title", aboutUiLines.title);
+  for (const version of ["1.5.0", "10.2.3"]) {
+    check(`aboutUiLines.versionLabel(${version})`, aboutUiLines.versionLabel(version));
+  }
+  check("aboutUiLines.unknownVersion", aboutUiLines.unknownVersion, MAX_SHORT_CHARS);
+  for (const [index, line] of aboutUiLines.localFirst.entries()) {
+    check(`aboutUiLines.localFirst[${index}]`, line);
+  }
+  check("aboutUiLines.updateNote", aboutUiLines.updateNote);
+  check("aboutUiLines.releaseLabel", aboutUiLines.releaseLabel, MAX_SHORT_CHARS);
+  check("aboutUiLines.releaseAddress", aboutUiLines.releaseAddress);
+  check("aboutUiLines.releaseHint", aboutUiLines.releaseHint);
 
   for (const [key, template] of Object.entries(reminderTemplates)) {
     for (const name of names) check(`reminderTemplates.${key}(${name})`, template(name));

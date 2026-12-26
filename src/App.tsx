@@ -575,7 +575,7 @@ function App() {
   const action = timer ? primaryAction(timer).action : "start";
 
   return (
-    <main ref={root} className={`pet-window ${expanded ? "is-expanded" : "is-compact"} ${reducedMotion ? "reduce-motion" : ""}`} data-theme={theme} data-sleeping={sleeping ? "true" : "false"} data-render-paused={renderPaused ? "true" : "false"} data-celebration={celebration ? "true" : "false"} style={{ "--pet-scale": settings.petSize / 160 } as React.CSSProperties}
+    <main ref={root} className={`pet-window ${expanded ? "is-expanded" : "is-compact"} ${reducedMotion ? "reduce-motion" : ""}`} data-theme={theme} data-sleeping={sleeping ? "true" : "false"} data-render-paused={renderPaused ? "true" : "false"} data-celebration={celebration ? "true" : "false"} data-ritual={ritual ? "true" : "false"} style={{ "--pet-scale": settings.petSize / 160 } as React.CSSProperties}
       onPointerDownCapture={() => { lastActivity.current = performance.now(); interacting.current = true; applyRenderPaused(false); }}
       onPointerMove={() => { lastActivity.current = performance.now(); applyRenderPaused(false); }}
       onPointerUpCapture={() => { lastActivity.current = performance.now(); interacting.current = false; applyRenderPaused(false); }}

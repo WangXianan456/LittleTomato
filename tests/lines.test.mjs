@@ -4,6 +4,7 @@ import { characters } from "../src/characters.ts";
 import {
   MAX_LINE_CHARS,
   MAX_SHORT_CHARS,
+  aboutUiLines,
   characterLines,
   expandTemplates,
   followUpReminderTemplates,
@@ -84,7 +85,30 @@ function stringEntries(value) {
  * comment) whenever a new copy table is registered, so unregistered copy
  * cannot slip into a component as a bare string.
  */
-const REGISTERED_CONTENT_ENTRIES = 556;
+const REGISTERED_CONTENT_ENTRIES = 567;
+
+test("aboutUiLines is fully registered and stays inside the contract", () => {
+  const statics = [
+    aboutUiLines.title,
+    ...aboutUiLines.localFirst,
+    aboutUiLines.updateNote,
+    aboutUiLines.releaseLabel,
+    aboutUiLines.releaseAddress,
+    aboutUiLines.releaseHint,
+    aboutUiLines.unknownVersion,
+  ];
+  assert.ok(statics.length >= 8);
+  for (const line of statics) assert.equal(validateLine(line), null, line);
+  assert.equal(validateLine(aboutUiLines.releaseLabel, MAX_SHORT_CHARS), null);
+  for (const version of ["1.5.0", "10.2.3"]) {
+    assert.equal(validateLine(aboutUiLines.versionLabel(version), MAX_LINE_CHARS), null, version);
+  }
+  // 更新入口是纯文本：地址不带协议头，也不含 HTML。
+  assert.equal(/https?:\/\//.test(aboutUiLines.releaseAddress), false);
+  const { issues, checked } = validateContent();
+  assert.deepEqual(issues, []);
+  assert.equal(checked, REGISTERED_CONTENT_ENTRIES);
+});
 
 test("restRitualLines is fully registered and grows the validateContent count", () => {
   const entries = stringEntries(restRitualLines);

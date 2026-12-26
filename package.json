@@ -13,6 +13,7 @@
     "check:gates": "node scripts/check-gates.mjs",
     "check:all": "npm run check && npm test && npm run check:lines && npm run check:gates && npm run build",
     "measure:idle": "npm run tauri build -- --debug --no-bundle && powershell -ExecutionPolicy Bypass -File scripts/measure-idle.ps1",
+    "measure:soak": "npm run tauri build -- --debug --no-bundle && powershell -ExecutionPolicy Bypass -File scripts/soak-idle.ps1 -Minutes 45",
     "test": "node --test tests/*.test.mjs"
   },
   "dependencies": {

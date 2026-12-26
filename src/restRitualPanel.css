@@ -74,6 +74,9 @@
 
 .rest-ritual-progress { margin-top: 11px; height: 6px; border-radius: 999px; background: var(--track); overflow: hidden; }
 .rest-ritual-progress-fill { display: block; height: 100%; border-radius: inherit; background: var(--accent); transition: width 260ms linear; }
+.rest-ritual-panel.is-completed .rest-ritual-progress-fill { background: #72a88c; }
+.pet-window[data-theme="dark"] .rest-ritual-panel.is-completed .rest-ritual-progress-fill,
+[data-theme="dark"] .rest-ritual-panel.is-completed .rest-ritual-progress-fill { background: #93c7a8; }
 
 .rest-ritual-actions { display: flex; gap: 7px; margin-top: 12px; }
 .rest-ritual-actions button { flex: 1; padding: 9px 4px; border: 1px solid var(--line); border-radius: 12px; background: var(--page); color: var(--text); font-size: 11px; cursor: pointer; transition: filter 150ms ease, transform 150ms ease; }
@@ -103,6 +106,13 @@
 .reduce-motion .rest-ritual-panel { animation: none; }
 .reduce-motion .rest-ritual-panel .rest-ritual-step-body { animation: none; }
 .reduce-motion .rest-ritual-panel .rest-ritual-progress-fill { transition: none; }
+/* 真实 App 同时带 .reduce-motion 与 .is-reduced-motion：与上面的 none 同特异性时后者胜出，
+   这里用更高特异性把“reduced 只保留淡入”的验收口径落回来。 */
+.reduce-motion .rest-ritual-panel.is-reduced-motion .rest-ritual-step-body { animation: rest-ritual-fade 160ms ease; }
+
+/* 仪式是模态：打开时让语音气泡让位，避免面板上沿压住气泡（`data-ritual` 作为 :has() 回退）。 */
+.pet-window.is-expanded:has(.rest-ritual-panel) .speech-bubble,
+.pet-window.is-expanded[data-ritual="true"] .speech-bubble { visibility: hidden; pointer-events: none; }
 
 @keyframes rest-ritual-in { from { opacity: 0; transform: translateY(10px) scale(.97); } to { opacity: 1; transform: translateY(0) scale(1); } }
 @keyframes rest-ritual-step-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }

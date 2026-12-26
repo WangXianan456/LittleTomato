@@ -11,6 +11,7 @@ import { paletteVars } from "./characterPalette";
 import BackupPanel from "./BackupPanel";
 import StatsPanel from "./StatsPanel";
 import GrowthPanel from "./GrowthPanel";
+import AboutCard from "./AboutCard";
 import { growthView } from "./growthView";
 import { createInitialGrowthState, type GrowthState } from "./growth";
 import { normalizeGrowthState } from "./growthStore";
@@ -151,7 +152,7 @@ export default function SettingsPanel() {
             {tab === "stats" && <StatsPanel />}
             {tab === "growth" && <section aria-labelledby="growth-heading"><GrowthPanel view={growthView(growth)} headingId="growth-heading" /></section>}
             {tab === "data" && <BackupPanel onRestored={() => void load()} onBusyChange={setBackupBusy} />}
-            {tab === "general" && <section aria-labelledby="general-heading"><div className="section-heading"><h2 id="general-heading">通用</h2><p>让小番茄融入你的日常。</p></div><div className="settings-card">{toggle("launchOnStartup", "开机启动", "登录 Windows 后自动打开小番茄")}</div><div className="privacy-card"><span aria-hidden="true">⌂</span><h3>只属于你的本地空间</h3><p>设置和专注记录保存在这台电脑。<br />无需登录，也不会上传你的记录。</p></div></section>}
+            {tab === "general" && <section aria-labelledby="general-heading"><div className="section-heading"><h2 id="general-heading">通用</h2><p>让小番茄融入你的日常。</p></div><div className="settings-card">{toggle("launchOnStartup", "开机启动", "登录 Windows 后自动打开小番茄")}</div><div className="privacy-card"><span aria-hidden="true">⌂</span><h3>只属于你的本地空间</h3><p>设置和专注记录保存在这台电脑。<br />无需登录，也不会上传你的记录。</p></div><AboutCard /></section>}
           </fieldset>
         </div>
       </div>
