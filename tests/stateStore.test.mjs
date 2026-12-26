@@ -292,6 +292,27 @@ test("reload during an in-flight load discards the stale read", async () => {
   assert.deepEqual(store.health(), { loaded: true, fellBack: false });
 });
 
+test("concurrent saves keep the newest value in the cache regardless of resolution order", async () => {
+  let releaseSlow;
+  const slow = new Promise(resolve => { releaseSlow = resolve; });
+  const transport = {
+    async get() { return null; },
+    async set(key, value) {
+      if (value.includes("slow")) await slow;
+    },
+  };
+  const { spec } = makeSpec();
+  const store = createStateStore(transport, spec);
+
+  await store.load();
+  const slowSave = store.save({ growth: 1, seen: ["slow"] });
+  const fastSave = store.save({ growth: 2, seen: ["fast"] });
+  releaseSlow();
+  await Promise.all([slowSave, fastSave]);
+
+  assert.deepEqual((await store.load()).seen, ["fast"], "the cache must keep the newest save");
+});
+
 test("reset persists a fresh default and returns it", async () => {
   const transport = fakeTransport();
   const { spec, calls } = makeSpec();

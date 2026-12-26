@@ -72,7 +72,7 @@ export default function CharacterPacks({ list, storeIssue, onClear, onImportText
       <p>{packUiLines.subtitle}</p>
     </div>
     <div className="settings-card pack-disclaimer"><p>{packUiLines.disclaimer}</p><small className="pack-limit">{packUiLines.listLimit(PACK_LIST_LIMIT)}</small></div>
-    {storeIssue && <div className="settings-card pack-recover" role="alert">
+    {storeIssue && <div className="settings-card pack-recover">
       <p role="alert">{packUiLines.storeCorrupt}</p>
       <button type="button" onClick={onClear}>{packUiLines.clearList}</button>
     </div>}

@@ -193,10 +193,11 @@ export default function SettingsPanel() {
   function removePack(id: string) {
     const store = ensurePackStore();
     const current = packs;
-    const next = removePackEntry(current, id);
-    setPacks(next);
+    // 移除只会更小，但仍过一次压缩：外部写库或预算口径变化时也不会写出超限清单。
+    const next = fitPackList(removePackEntry(current, id));
+    setPacks(next.list);
     // onRemove 是同步签名：保存失败就回滚界面并在页脚说明，避免静默丢记录。
-    void store.save(next).then(() => setPackStoreIssue(false)).catch(() => {
+    void store.save(next.list).then(() => setPackStoreIssue(false)).catch(() => {
       setFailed(true);
       setPackStoreIssue(true);
       setNotice(packUiLines.importFailed);

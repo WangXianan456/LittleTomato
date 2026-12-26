@@ -242,6 +242,13 @@ test("fitPackList budgets UTF-8 bytes, not UTF-16 code units", () => {
   assert.ok(normalizePackList(JSON.parse(JSON.stringify(fitted.list))) !== null, "the fitted list must still round-trip");
 });
 
+test("fitPackList terminates when the budget is smaller than an empty envelope", () => {
+  const base = list([invalidEntry({ id: "tiny", checkedAtMs: 1 })]);
+  const fitted = fitPackList(base, 10);
+  assert.deepEqual(fitted.list, emptyPackList(), "nothing can be saved under a 10-byte budget");
+  assert.ok(fitted.evicted > 0);
+});
+
 test("normalizePackList tolerates old records with too many issues or long messages", () => {
   const noisy = invalidEntry({
     id: "legacy",

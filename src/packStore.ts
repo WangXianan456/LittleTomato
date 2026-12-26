@@ -174,6 +174,8 @@ export function fitPackList(list: PackList, maxBytes: number = PACK_LIST_MAX_BYT
   const encoder = new TextEncoder();
   const size = () => encoder.encode(JSON.stringify({ schemaVersion: 1, value: { schemaVersion: 1, entries } })).length;
   while (size() > limit) {
+    // 空清单仍然超限（只可能出现在调用方传入极小预算时）：无法再压缩，直接返回空清单。
+    if (entries.length === 0) break;
     if (entries.length > 1) {
       entries = entries.slice(0, -1); // 已按时间倒序：末尾是最旧的
       evicted += 1;
@@ -187,7 +189,15 @@ export function fitPackList(list: PackList, maxBytes: number = PACK_LIST_MAX_BYT
       continue;
     }
     if (entries.length === 1 && entries[0].issues.length === 1) {
-      entries = [{ ...entries[0], issues: [{ code: entries[0].issues[0].code, message: entries[0].issues[0].message.slice(0, 120) }] }];
+      const issue = entries[0].issues[0];
+      const shortened = issue.message.slice(0, 120);
+      // 已经短到不能再短：宁可丢掉这条记录，也不能在循环里空转。
+      if (shortened === issue.message) {
+        entries = [];
+        evicted += 1;
+        continue;
+      }
+      entries = [{ ...entries[0], issues: [{ code: issue.code, message: shortened }] }];
       truncated += 1;
       continue;
     }

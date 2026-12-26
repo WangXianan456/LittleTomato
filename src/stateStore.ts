@@ -104,6 +104,8 @@ export function createStateStore<T>(transport: StateTransport, spec: StateSpec<T
   let fellBack = false;
   /** `reload()` 自增：旧的在飞读取完成后若发现代际已变，直接丢弃并重新读取。 */
   let generation = 0;
+  /** 保存序号：并发保存时只有最后一次写入可以决定缓存，避免旧写把新值覆盖回内存。 */
+  let saveSequence = 0;
 
   /** 读取 + 校验一次；任何数据/传输问题都安全回退默认值，绝不抛异常。 */
   async function readOnce(): Promise<{ value: T; fellBack: boolean }> {
@@ -168,8 +170,10 @@ export function createStateStore<T>(transport: StateTransport, spec: StateSpec<T
     }
     // 序列化在写之前完成：不可序列化的值不会产生任何写入。
     const serialized = JSON.stringify({ schemaVersion, value });
+    const sequence = saveSequence + 1;
+    saveSequence = sequence;
     await transport.set(key, serialized);
-    cached = value;
+    if (sequence === saveSequence) cached = value;
   }
 
   async function reset(): Promise<T> {

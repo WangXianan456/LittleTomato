@@ -275,7 +275,7 @@ function App() {
       const plan = pollDelay({
         hidden: Boolean(presenceRef.current?.fullscreen || presenceRef.current?.autoHidden) || document.visibilityState === "hidden",
         settled: renderPausedRef.current,
-        busy: acting.current || polling,
+        busy: acting.current,
         focused: document.hasFocus(),
       });
       timerId = window.setTimeout(() => { timerId = null; void refresh(); }, plan.delayMs);
