@@ -84,7 +84,7 @@ function stringEntries(value) {
  * comment) whenever a new copy table is registered, so unregistered copy
  * cannot slip into a component as a bare string.
  */
-const REGISTERED_CONTENT_ENTRIES = 417;
+const REGISTERED_CONTENT_ENTRIES = 422;
 
 test("restRitualLines is fully registered and grows the validateContent count", () => {
   const entries = stringEntries(restRitualLines);

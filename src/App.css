@@ -409,7 +409,6 @@ button:disabled { opacity: .6; cursor: wait; }
 .pet-window.reduce-motion .sleep-zzz { animation: none; }
 @keyframes sleep-float { 0%,100% { opacity: .35; transform: translateY(2px) scale(.9); } 50% { opacity: .9; transform: translateY(-4px) scale(1.05); } }
 
-/* 窗口隐藏或空闲 settle 后停掉所有 CSS 动画：看不见的呼吸与眨眼不必继续占用 CPU。 */
-.pet-window[data-render-paused="true"] *,
-.pet-window[data-render-paused="true"] *::before,
-.pet-window[data-render-paused="true"] *::after { animation-play-state: paused !important; }
+/* 窗口隐藏或空闲 settle 后只停桌宠自身的循环动画：看不见的呼吸与眨眼不必继续占用 CPU。
+   气泡入场、提醒面板、仪式面板这类一次性动画保持正常，避免卡在半途。 */
+.pet-window[data-render-paused="true"] .pet-stage :is(.tomato, .tomato *, .sleep-zzz) { animation-play-state: paused !important; }

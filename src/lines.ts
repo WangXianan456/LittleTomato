@@ -211,6 +211,17 @@ export const ambientUiLines: Record<string, string> = {
   idle_return: "好久不见，回来啦。",
 };
 
+/** 成长阶段升级与首个专注完成时的一次性庆祝文案。 */
+export const celebrationUiLines = {
+  stageUpBodies: {
+    leaf: "长出新叶啦，你一直在长大。",
+    flower: "开出小花啦，真替你开心。",
+    fruit: "结出小果啦，记住这一刻。",
+  },
+  firstFocus: "第一轮专注完成，今天开始有记录啦。",
+  close: "知道啦",
+} as const;
+
 /** 按码点计数，emoji 不会被算成两个字符。 */
 export function lineLength(line: string) {
   return [...line].length;
@@ -302,6 +313,10 @@ export function validateContent(): { issues: LineIssue[]; checked: number } {
   for (const [key, value] of Object.entries(ambientUiLines)) {
     check(`ambientUiLines.${key}`, value);
   }
+
+  collectTable(celebrationUiLines.stageUpBodies, "celebrationUiLines.stageUpBodies", MAX_LINE_CHARS, check);
+  check("celebrationUiLines.firstFocus", celebrationUiLines.firstFocus);
+  check("celebrationUiLines.close", celebrationUiLines.close, MAX_SHORT_CHARS);
 
   const names = characters.map(item => item.name);
   for (const [key, template] of Object.entries(reminderTemplates)) {
