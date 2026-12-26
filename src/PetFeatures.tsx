@@ -1,12 +1,15 @@
 import "./characters.css";
 import "./cartoonCharacters.css";
+import "./artCharacters.css";
 import ReferenceCharacter from "./ReferenceCharacter";
+import RasterCharacter from "./RasterCharacter";
 import StockCharacter from "./StockCharacter";
-import { cartoonIds, type CharacterId } from "./characters";
+import { artIds, cartoonIds, type CharacterId } from "./characters";
 import { stockRigs } from "./stockRigs";
 
 /** Shared anatomy keeps the desktop pet and every preview in sync. */
 export default function PetFeatures({ character = "tomato" }: { character?: CharacterId }) {
+  if (artIds.includes(character)) return <RasterCharacter character={character} />;
   const stock = stockRigs[character as keyof typeof stockRigs];
   if (stock) return <StockCharacter rig={stock} />;
   if (cartoonIds.includes(character)) return <ReferenceCharacter character={character} />;

@@ -5,7 +5,7 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 import { formatTime, primaryAction, phaseLabel, recoveryMessage, type Snapshot } from "./timer";
 import "./App.css";
 import PetFeatures from "./PetFeatures";
-import { getCharacter, cartoonIds } from "./characters";
+import { getCharacter, artIds, cartoonIds } from "./characters";
 import { defaultSettings, type Settings } from "./settings";
 import { useColorTheme } from "./appearance";
 import ConfirmDialog from "./ConfirmDialog";
@@ -198,7 +198,7 @@ function App() {
         onContextMenu={e => { e.preventDefault(); setInteractionOpen(true); }}
         onDoubleClick={() => { if (performance.now() - lastDrag.current > 400) { setExpanded(value => !value); setInteractionOpen(false); } }}
         onClick={e => { if (e.detail === 0) { setExpanded(value => !value); setInteractionOpen(false); } else if (e.detail === 1 && !drag.current?.moved) interact("pet"); drag.current = null; }}>
-        {cartoonIds.includes(character.id) && <span className="reference-hit" data-hit="18" aria-hidden="true" />}
+        {(cartoonIds.includes(character.id) || artIds.includes(character.id)) && <span className="reference-hit" data-hit="18" aria-hidden="true" />}
         <span className="pet-depth"><span className={`tomato ${petMood(timer) === "focus" ? "is-focusing" : ""}`} data-character={character.id} data-mood={petMood(timer)} data-reaction={reaction ?? undefined}><PetFeatures character={character.id} />
         {reaction && <span className="pet-sparkles" aria-hidden="true"><i>♡</i><i>✦</i><i>♡</i></span>}
         </span></span>
