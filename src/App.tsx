@@ -13,6 +13,7 @@ import { interactionMessage, petMood, progressPercent, type Interaction } from "
 import "./interactions.css";
 import { usePetPhysics } from "./usePetPhysics";
 import "./petPhysics.css";
+import "./characterAura.css";
 import { reminderActions, reminderMessage, snoozeOptions, snoozeSummary, type ReminderActionId, type ReminderSnapshot } from "./reminder";
 import { characterLines, speechLines } from "./lines.ts";
 import { playReminderChime } from "./sound.ts";
@@ -43,6 +44,9 @@ import { restRitualLines } from "./lines.ts";
 import { growthView } from "./growthView";
 import CelebrationView from "./Celebration";
 import { celebrationForFirstFocus, celebrationForStageUp, type Celebration as CelebrationMoment } from "./celebrationMoments";
+import { paletteVars } from "./characterPalette";
+import GrowthAccents from "./GrowthAccents";
+import { growthAccent } from "./growthAccentModel";
 
 /** 持久化命令的薄封装：stateStore 只认 get/set，不直接依赖 Tauri。 */
 const stateTransport: StateTransport = {
@@ -516,6 +520,7 @@ function App() {
         <p>{speech}</p><span className="speech-tail" aria-hidden="true" />
       </section>
       <button ref={physics.stage} data-hit="62" className="pet-stage" type="button" aria-label={`和${character.name}说话；按住拖动可移动`} aria-description="单击摸摸，双击展开或收起信息，按住拖动，右键打开互动；键盘 Enter 或空格切换信息" aria-expanded={expanded}
+        style={paletteVars(character.id) as React.CSSProperties}
         onPointerDown={e => {
           if (e.button === 0) {
             drag.current = { x: e.screenX, y: e.screenY, moved: false };
@@ -539,10 +544,12 @@ function App() {
         onContextMenu={e => { e.preventDefault(); setInteractionOpen(true); }}
         onDoubleClick={() => { if (performance.now() - lastDrag.current > 400) { setExpanded(value => !value); setInteractionOpen(false); } }}
         onClick={e => { if (e.detail === 0) { setExpanded(value => !value); setInteractionOpen(false); } else if (e.detail === 1 && !drag.current?.moved) interact("pet"); drag.current = null; }}>
+        <span className="character-ground-shadow" aria-hidden="true" />
         {(cartoonIds.includes(character.id) || artIds.includes(character.id)) && <span className="reference-hit" data-hit="18" aria-hidden="true" />}
         <span className="pet-depth"><span className={`tomato ${petMood(timer) === "focus" ? "is-focusing" : ""}`} data-character={character.id} data-mood={petMood(timer)} data-reaction={reaction ?? undefined}><PetFeatures character={character.id} />
         {reaction && <span className="pet-sparkles" aria-hidden="true"><i>♡</i><i>✦</i><i>♡</i></span>}
         </span></span>
+        <GrowthAccents accent={growthAccent(growth)} reducedMotion={reducedMotion} />
         {sleeping && <span className="sleep-zzz" aria-hidden="true">Zzz</span>}
       </button>
       <section data-hit="20" className="timer-card" aria-label="计时器" aria-hidden={!expanded} inert={!expanded}>

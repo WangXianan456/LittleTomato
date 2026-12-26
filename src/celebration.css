@@ -1,0 +1,129 @@
+/*
+ * One-time celebration overlay (stage up / first focus).
+ *
+ * Colors reuse the settings palette (--page/--card/--text/--muted/--line/
+ * --accent/--soft/--track) with the same light fallbacks as local panels, so the
+ * card also renders inside the pet window, where only [data-theme] is shared.
+ * Dark values follow SettingsPanel.css.
+ *
+ * Placement: anchored to the top of the expanded pet window, above the pet
+ * stage. The timer card and the reminder / rest-ritual panels are anchored to
+ * the bottom, so this band never overlaps them. There is intentionally no
+ * full-window backdrop: pointer events stay on this card only, and the pet
+ * underneath stays clickable and draggable outside the card rect.
+ */
+.celebration-card {
+  --page: #faf7f2;
+  --card: #fffdf9;
+  --text: #493a32;
+  --muted: #84766b;
+  --line: #e9e1d7;
+  --accent: #c84035;
+  --soft: #f9e9df;
+  --leaf: #6f9b5c;
+  --sun: #c9913f;
+  position: absolute;
+  z-index: 5;
+  top: 10px;
+  left: 50%;
+  width: min(246px, calc(100% - 24px));
+  translate: -50% 0;
+  display: grid;
+  gap: 3px;
+  padding: 10px 12px 10px;
+  border: 1px solid var(--line);
+  border-left: 4px solid var(--accent);
+  border-radius: 16px;
+  background: var(--card);
+  color: var(--text);
+  box-shadow: 0 10px 26px #392c3333;
+  cursor: default;
+  pointer-events: auto;
+  animation: celebration-in 340ms cubic-bezier(.22, 1, .36, 1);
+}
+
+.pet-window[data-theme="dark"] .celebration-card,
+[data-theme="dark"] .celebration-card {
+  --page: #252522;
+  --card: #30302b;
+  --text: #f1e9df;
+  --muted: #b7ada0;
+  --line: #48453e;
+  --accent: #ff9281;
+  --soft: #48332d;
+  --leaf: #9bc487;
+  --sun: #e0b25c;
+  color-scheme: dark;
+}
+
+.celebration-title { position: relative; z-index: 2; margin: 0; font-size: 13px; font-weight: 700; letter-spacing: -.2px; }
+.celebration-body { position: relative; z-index: 2; margin: 0; color: var(--muted); font-size: 11px; line-height: 1.6; }
+
+.celebration-actions { position: relative; z-index: 2; display: flex; justify-content: flex-end; margin-top: 2px; }
+.celebration-close {
+  padding: 5px 12px;
+  border: 1px solid var(--accent);
+  border-radius: 10px;
+  background: var(--accent);
+  color: #fffaf5;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: filter 150ms ease, transform 150ms ease;
+}
+.celebration-close:hover { filter: brightness(1.05); }
+.celebration-close:active { transform: translateY(1px); }
+.celebration-card :is(button):focus-visible { outline: 3px solid #79602c; outline-offset: 3px; }
+.pet-window[data-theme="dark"] .celebration-card :is(button):focus-visible,
+[data-theme="dark"] .celebration-card :is(button):focus-visible { outline-color: #f0d18a; }
+
+/* Small paper strips: amplitude stays tiny and the whole motion ends within 2.6s. */
+.celebration-confetti { position: absolute; z-index: 1; top: -4px; left: 6px; right: 6px; height: 0; pointer-events: none; }
+.celebration-confetti i {
+  position: absolute;
+  top: 0;
+  width: 4px;
+  height: 8px;
+  border-radius: 1px;
+  opacity: 0;
+  animation: celebration-confetti 2.2s cubic-bezier(.25, .6, .3, 1);
+  animation-fill-mode: forwards;
+}
+.celebration-confetti i:nth-child(1) { left: 9%; background: var(--accent); animation-delay: 0s; }
+.celebration-confetti i:nth-child(2) { left: 26%; height: 6px; background: var(--leaf); animation-delay: .12s; }
+.celebration-confetti i:nth-child(3) { left: 43%; background: var(--sun); animation-delay: .2s; }
+.celebration-confetti i:nth-child(4) { left: 61%; height: 6px; background: var(--accent); animation-delay: .08s; }
+.celebration-confetti i:nth-child(5) { left: 78%; background: var(--leaf); animation-delay: .24s; }
+.celebration-confetti i:nth-child(6) { left: 92%; height: 6px; background: var(--sun); animation-delay: .16s; }
+
+/* Hidden together with the rest of the expanded chrome when the pet is collapsed. */
+.pet-window.is-compact .celebration-card { visibility: hidden; pointer-events: none; }
+
+/*
+ * Reduced motion keeps only a short opacity fade-in: no confetti and no slide.
+ * The fade is marked important because App.css globally mutes animations under
+ * the pet window's .reduce-motion class; opacity-only motion is the one piece
+ * that should survive it.
+ */
+.celebration-card.is-reduced-motion { animation: celebration-fade 180ms ease-out !important; }
+.celebration-card.is-reduced-motion .celebration-confetti { display: none; }
+.celebration-card.is-reduced-motion .celebration-close { transition: none; }
+.celebration-card.is-reduced-motion .celebration-close:hover,
+.celebration-card.is-reduced-motion .celebration-close:active { transform: none; }
+.reduce-motion .celebration-card { animation: celebration-fade 180ms ease-out !important; }
+.reduce-motion .celebration-card .celebration-confetti { display: none; }
+.reduce-motion .celebration-card .celebration-close { transition: none; }
+.reduce-motion .celebration-card .celebration-close:hover,
+.reduce-motion .celebration-card .celebration-close:active { transform: none; }
+
+@keyframes celebration-in { from { opacity: 0; transform: translateY(7px) scale(.97); } to { opacity: 1; transform: translateY(0) scale(1); } }
+@keyframes celebration-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes celebration-confetti { 0% { opacity: 0; transform: translate3d(0, -4px, 0) rotate(0deg); } 15% { opacity: .95; } 70% { opacity: .8; } 100% { opacity: 0; transform: translate3d(6px, 52px, 0) rotate(220deg); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .celebration-card { animation: celebration-fade 180ms ease-out !important; }
+  .celebration-card .celebration-confetti { display: none; }
+  .celebration-card .celebration-close { transition: none; }
+  .celebration-card .celebration-close:hover,
+  .celebration-card .celebration-close:active { transform: none; }
+}

@@ -1,0 +1,147 @@
+/* 角色光效与接地感（Wave B）：角色强调色、聚焦光晕、地面阴影、瞌睡姿态与悬停质感。
+   本文件只新增选择器，不改既有规则；颜色一律通过 var(--character-*, 兜底) 注入，
+   未注入变量时回退到小番茄的暖色。长度值写成舞台内的相对值：
+   .pet-stage 自带 zoom: var(--pet-scale)，阴影与光晕随整只伙伴一起缩放，不再重复乘。 */
+
+/* ── 地面阴影 ──────────────────────────────────────────────────────────────
+   接线时在 .pet-stage 内、.pet-depth 之前放一个空节点（aria-hidden）：
+   <span className="character-ground-shadow" aria-hidden="true" />
+   它叠在既有 .pet-stage::after 的基础上，补一层角色色偏移的柔和接地感。 */
+.pet-stage > .character-ground-shadow {
+  position: absolute;
+  left: 6%;
+  right: 6%;
+  bottom: -12px;
+  height: 20px;
+  border-radius: 50%;
+  z-index: -1;
+  pointer-events: none;
+  background: radial-gradient(
+    ellipse at 50% 46%,
+    var(--character-shadow, rgba(105, 53, 42, 0.26)) 0%,
+    rgba(0, 0, 0, 0) 74%
+  );
+  filter: blur(6px);
+  opacity: 0.92;
+  scale: 1;
+  transition: opacity 0.24s ease, scale 0.24s ease;
+  transform-origin: 50% 100%;
+}
+
+/* 被拎起时阴影摊薄，强化离地感。 */
+.pet-stage[data-lifted="true"] > .character-ground-shadow {
+  opacity: 0.4;
+  scale: 1.07 0.86;
+}
+
+/* 深色主题：先垫一层中性暗影再叠角色色，避免在深色底上发灰。
+   这里不覆写 opacity，抬起时的变淡规则才能继续生效。 */
+.pet-window[data-theme="dark"] .pet-stage > .character-ground-shadow {
+  background:
+    radial-gradient(ellipse at 50% 58%, rgba(0, 0, 0, 0.34) 0%, rgba(0, 0, 0, 0) 70%),
+    radial-gradient(ellipse at 50% 46%, var(--character-shadow, rgba(0, 0, 0, 0.3)) 0%, rgba(0, 0, 0, 0) 76%);
+}
+
+/* ── 聚焦光晕 ──────────────────────────────────────────────────────────────
+   柔和径向光，尺寸比舞台略大；::before 排在 .pet-depth 之前绘制，压在角色后面，
+   不遮挡立绘。data-mood 挂在 .tomato 上，用 :has 把专注状态传给舞台。 */
+.pet-stage::before {
+  content: "";
+  position: absolute;
+  inset: -16px -20px -12px;
+  border-radius: 50%;
+  pointer-events: none;
+  background: radial-gradient(
+    ellipse at 50% 54%,
+    var(--character-glow, rgba(255, 170, 120, 0.28)) 0%,
+    rgba(0, 0, 0, 0) 70%
+  );
+  opacity: 0;
+  transition: opacity 0.28s ease;
+}
+
+/* 支持 color-mix 时，光晕内核直接取角色强调色：内层淡核 + 外层柔光，
+   老内核不支持时保留上面那层纯 --character-glow 的兜底。 */
+@supports (color: color-mix(in srgb, red 30%, transparent)) {
+  .pet-stage::before {
+    background:
+      radial-gradient(
+        ellipse at 50% 54%,
+        color-mix(in srgb, var(--character-accent, #e8963c) 24%, transparent) 0%,
+        rgba(0, 0, 0, 0) 48%
+      ),
+      radial-gradient(
+        ellipse at 50% 54%,
+        var(--character-glow, rgba(255, 170, 120, 0.28)) 0%,
+        rgba(0, 0, 0, 0) 72%
+      );
+  }
+}
+
+.pet-stage:has(.tomato[data-mood="focus"])::before,
+.pet-stage[data-mood="focus"]::before {
+  opacity: 1;
+}
+
+/* ── 悬停质感 ──────────────────────────────────────────────────────────────
+   整只伙伴上抬 2px 并轻微提亮。抬升放在 .pet-depth 的 translate 上，
+   不占用 .tomato 的 --lift / translate（那是拖拽物理在写的值）。 */
+.pet-window .pet-stage .pet-depth {
+  transition: translate 0.2s ease, filter 0.2s ease;
+}
+
+.pet-stage:hover .pet-depth {
+  translate: 0 -2px;
+  filter: brightness(1.045) saturate(1.03);
+}
+
+.pet-stage:active .pet-depth {
+  translate: 0 0;
+}
+
+/* ── 瞌睡姿态 ──────────────────────────────────────────────────────────────
+   只作用于整张立绘（.art-image）；分层纸偶的闭眼/瞌睡规则在 App.css 里，不覆盖。 */
+.pet-window .pet-stage .art-image {
+  transition: rotate 0.42s ease, scale 0.42s ease, translate 0.42s ease;
+}
+
+.pet-window[data-sleeping="true"] .pet-stage:not([data-lifted="true"]) .art-image {
+  rotate: 2.5deg;
+  scale: 0.97;
+  translate: 0 3px;
+}
+
+/* ── 减少动画：位移与过渡一并关闭，只保留静态倾斜（姿态不是动画）。 ──────── */
+.reduce-motion .pet-stage::before,
+.reduce-motion .pet-stage .pet-depth,
+.reduce-motion .pet-stage .art-image,
+.reduce-motion .pet-stage > .character-ground-shadow {
+  transition: none;
+}
+
+.reduce-motion .pet-stage:hover .pet-depth,
+.reduce-motion .pet-stage:active .pet-depth {
+  translate: none;
+}
+
+.reduce-motion .pet-stage[data-lifted="true"] > .character-ground-shadow {
+  scale: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pet-stage::before,
+  .pet-window .pet-stage .pet-depth,
+  .pet-window .pet-stage .art-image,
+  .pet-stage > .character-ground-shadow {
+    transition: none;
+  }
+
+  .pet-stage:hover .pet-depth,
+  .pet-stage:active .pet-depth {
+    translate: none;
+  }
+
+  .pet-stage[data-lifted="true"] > .character-ground-shadow {
+    scale: 1;
+  }
+}

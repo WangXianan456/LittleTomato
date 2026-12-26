@@ -1,0 +1,161 @@
+/* 成长可见的脚边装饰层（Wave B）。
+   - 绝对定位在 .pet-stage 内、角色（.pet-depth）之后：画在脚边，不盖住脸和眼睛。
+   - .pet-stage 自带 zoom: var(--pet-scale, 1)，本层是它的子元素，因此自动跟随桌宠
+     大小缩放，不再叠加第二层缩放。
+   - 形状全部由 GrowthAccents.tsx 的内联 SVG 提供；本文件只放颜色、摆放、浅/深主题
+     微调与轻微动画，不引用任何外部图片。
+   - 动画时长 ≤ 2s、摆幅 ≤ 2.4deg；.reduce-motion / is-reduced-motion /
+     prefers-reduced-motion 都会关掉动画，几何形状保持不变（张开程度是静态 transform）。 */
+
+.pet-stage .growth-accents {
+  --ga-leaf: #74b861;
+  --ga-leaf-deep: #4f8f4a;
+  --ga-stem: #4d8a45;
+  --ga-petal: #ffb4cd;
+  --ga-heart: #ffd06a;
+  --ga-fruit: #ef6053;
+  --ga-calyx: #63a65a;
+  --ga-shine: #fff6f1;
+  position: absolute;
+  inset: 0;
+  display: block;
+  z-index: 1;
+  pointer-events: none;
+}
+
+.pet-window[data-theme="dark"] .pet-stage .growth-accents {
+  --ga-leaf: #8ac977;
+  --ga-leaf-deep: #649f5a;
+  --ga-stem: #63a158;
+  --ga-petal: #ffc2d7;
+  --ga-heart: #ffd97d;
+  --ga-fruit: #ff7a6b;
+  --ga-calyx: #7ab86c;
+  --ga-shine: #fffaf7;
+}
+
+.pet-stage .growth-accent {
+  position: absolute;
+  display: block;
+  line-height: 0;
+}
+
+.pet-stage .growth-accent svg {
+  display: block;
+  width: calc(26px * var(--growth-scale, 1));
+  height: calc(26px * var(--growth-scale, 1));
+  overflow: visible;
+  transform-origin: 50% 100%;
+  filter: drop-shadow(0 1px 2px rgba(72, 40, 32, 0.28));
+  animation: growth-accent-sway 1.9s ease-in-out infinite;
+}
+
+/* 脚边三点：左脚外侧 → 右脚外侧 → 两脚中间，数量随阶段增加而依次出现；
+   底部略微压进角色下沿、高度错开，看起来像长在脚边而不是飘在地上。 */
+.pet-stage .growth-accent:nth-child(1) {
+  left: 7px;
+  bottom: -3px;
+}
+
+.pet-stage .growth-accent:nth-child(2) {
+  right: 9px;
+  bottom: 1px;
+}
+
+.pet-stage .growth-accent:nth-child(3) {
+  left: 60px;
+  bottom: -5px;
+}
+
+/* 每个装饰错开相位，避免三个一起摆。 */
+.pet-stage .growth-accent:nth-child(2) svg {
+  animation-delay: -0.7s;
+}
+
+.pet-stage .growth-accent:nth-child(3) svg {
+  animation-delay: -1.3s;
+}
+
+.pet-stage .growth-accents .ga-stem {
+  fill: none;
+  stroke: var(--ga-stem);
+  stroke-width: 1.7;
+  stroke-linecap: round;
+}
+
+.pet-stage .growth-accents .ga-leaf {
+  fill: var(--ga-leaf);
+}
+
+.pet-stage .growth-accents .ga-leaf-line {
+  fill: none;
+  stroke: var(--ga-leaf-deep);
+  stroke-width: 0.9;
+  stroke-linecap: round;
+}
+
+.pet-stage .growth-accents .ga-petal {
+  fill: var(--ga-petal);
+}
+
+.pet-stage .growth-accents .ga-heart {
+  fill: var(--ga-heart);
+}
+
+.pet-stage .growth-accents .ga-fruit {
+  fill: var(--ga-fruit);
+}
+
+/* 高光跟着阶段内进度渐显（--growth-open 由组件按 progress 计算后传入）。 */
+.pet-stage .growth-accents .ga-shine {
+  fill: var(--ga-shine);
+  opacity: var(--growth-open, 1);
+}
+
+.pet-stage .growth-accents .ga-calyx {
+  fill: var(--ga-calyx);
+}
+
+/* 脚边的一小抹接触阴影：让装饰看起来是长在脚边，而不是飘着。 */
+.pet-stage .growth-accents .ga-ground {
+  fill: rgba(84, 48, 36, 0.18);
+}
+
+.pet-window[data-theme="dark"] .pet-stage .growth-accents .ga-ground {
+  fill: rgba(0, 0, 0, 0.28);
+}
+
+/* 轻微摇摆：低幅度、慢节奏，只让装饰像被风吹了一下。 */
+@keyframes growth-accent-sway {
+  0%,
+  100% {
+    transform: rotate(-2.4deg);
+  }
+
+  50% {
+    transform: rotate(2.4deg) translateY(-1px);
+  }
+}
+
+/* 睡眠时把装饰压暗，和角色一起安静下来，但不清零（成长仍然可见）。 */
+.pet-window[data-sleeping="true"] .pet-stage .growth-accents {
+  opacity: 0.55;
+}
+
+/* 窗口隐藏或空闲 settle 后暂停摇摆，和角色自身的循环动画一起让出 CPU。 */
+.pet-window[data-render-paused="true"] .pet-stage .growth-accents svg {
+  animation-play-state: paused;
+}
+
+/* 三层 reduced-motion 兜底：组件属性、窗口级设置、系统偏好。 */
+.pet-stage .growth-accents.is-reduced-motion svg,
+.pet-window.reduce-motion .pet-stage .growth-accents svg,
+.reduce-motion .pet-stage .growth-accents svg {
+  animation: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pet-stage .growth-accents svg {
+    animation: none !important;
+  }
+}
