@@ -14,10 +14,11 @@
   --page: #faf7f2;
   --card: #fffdf9;
   --text: #493a32;
-  --muted: #84766b;
+  --muted: #6b5b50;
   --line: #e9e1d7;
   --accent: #c84035;
   --soft: #f9e9df;
+  --sun: #c9913f;
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -40,6 +41,7 @@
   --line: #48453e;
   --accent: #ff9281;
   --soft: #48332d;
+  --sun: #e0b25c;
   color-scheme: dark;
 }
 
@@ -154,11 +156,14 @@
   display: block;
   height: 100%;
   border-radius: inherit;
-  background: var(--accent);
+  background: var(--sun);
   transition: width 0.2s ease;
 }
 
-/* Low energy: the same accent highlight as the growth panel's rest hint. */
+/* Low energy switches the meter to the accent colour, matching the growth panel. */
+.growth-stats-card[data-needs-rest="true"] .growth-stats-energy-fill {
+  background: var(--accent);
+}
 .growth-stats-card[data-needs-rest="true"] .growth-stats-gentle {
   color: var(--accent);
 }

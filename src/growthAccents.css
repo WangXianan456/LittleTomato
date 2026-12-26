@@ -54,17 +54,17 @@
    底部略微压进角色下沿、高度错开，看起来像长在脚边而不是飘在地上。 */
 .pet-stage .growth-accent:nth-child(1) {
   left: 7px;
-  bottom: -3px;
+  bottom: 4px;
 }
 
 .pet-stage .growth-accent:nth-child(2) {
   right: 9px;
-  bottom: 1px;
+  bottom: 8px;
 }
 
 .pet-stage .growth-accent:nth-child(3) {
   left: 60px;
-  bottom: -5px;
+  bottom: 2px;
 }
 
 /* 每个装饰错开相位，避免三个一起摆。 */

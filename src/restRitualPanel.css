@@ -6,11 +6,19 @@
  * panel also renders inside the pet window, where only the [data-theme]
  * attribute is shared. Dark values follow SettingsPanel.css.
  */
+.rest-ritual-backdrop {
+  /* Modal hit layer: a click outside the card must not fall through to the desktop. */
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  background: transparent;
+}
+
 .rest-ritual-panel {
   --page: #faf7f2;
   --card: #fffdf9;
   --text: #493a32;
-  --muted: #84766b;
+  --muted: #6b5b50;
   --line: #e9e1d7;
   --accent: #c84035;
   --soft: #f9e9df;
@@ -72,6 +80,9 @@
 .rest-ritual-actions button:hover { filter: brightness(1.04); transform: translateY(-1px); }
 .rest-ritual-actions button:active { transform: translateY(1px); }
 .rest-ritual-actions .rest-ritual-primary { border-color: var(--accent); background: var(--accent); color: #fffaf5; font-weight: 600; box-shadow: 0 5px 11px #c63e3438; }
+/* Dark theme flips the accent to a light salmon: white label would only reach 2.09:1. */
+.pet-window[data-theme="dark"] .rest-ritual-actions .rest-ritual-primary,
+[data-theme="dark"] .rest-ritual-actions .rest-ritual-primary { color: #252522; }
 .rest-ritual-actions .rest-ritual-quiet { border-color: var(--line); background: var(--soft); color: var(--text); }
 
 .rest-ritual-note { margin: 12px 0 0; padding-top: 9px; border-top: 1px solid var(--line); color: var(--muted); font-size: 10px; line-height: 1.55; }

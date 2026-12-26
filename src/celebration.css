@@ -16,7 +16,7 @@
   --page: #faf7f2;
   --card: #fffdf9;
   --text: #493a32;
-  --muted: #84766b;
+  --muted: #6b5b50;
   --line: #e9e1d7;
   --accent: #c84035;
   --soft: #f9e9df;
@@ -72,10 +72,20 @@
   transition: filter 150ms ease, transform 150ms ease;
 }
 .celebration-close:hover { filter: brightness(1.05); }
+/* Dark theme accent is light salmon, so the label switches to ink for 7:1. */
+[data-theme="dark"] .celebration-close { color: #252522; }
 .celebration-close:active { transform: translateY(1px); }
 .celebration-card :is(button):focus-visible { outline: 3px solid #79602c; outline-offset: 3px; }
 .pet-window[data-theme="dark"] .celebration-card :is(button):focus-visible,
 [data-theme="dark"] .celebration-card :is(button):focus-visible { outline-color: #f0d18a; }
+
+/* The celebration card sits in the same top band as the speech bubble:
+   while a celebration is on screen the bubble steps aside instead of
+   showing two overlapping cards. */
+.pet-window.is-expanded:has(.celebration-card) .speech-bubble {
+  visibility: hidden;
+  pointer-events: none;
+}
 
 /* Small paper strips: amplitude stays tiny and the whole motion ends within 2.6s. */
 .celebration-confetti { position: absolute; z-index: 1; top: -4px; left: 6px; right: 6px; height: 0; pointer-events: none; }

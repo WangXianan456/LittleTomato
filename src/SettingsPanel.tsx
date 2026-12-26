@@ -143,7 +143,7 @@ export default function SettingsPanel() {
               <div className="settings-card theme-setting"><label htmlFor="theme"><strong>界面主题</strong><small>预览会立即更新</small></label><select id="theme" name="theme" value={draft.theme} onChange={e => update("theme", e.target.value as Settings["theme"])}><option value="system">跟随系统</option><option value="light">浅色</option><option value="dark">深色</option></select></div>
             </section>}
             {tab === "stats" && <StatsPanel />}
-            {tab === "growth" && <section><GrowthPanel view={growthView(growth)} /></section>}
+            {tab === "growth" && <section aria-labelledby="growth-heading"><GrowthPanel view={growthView(growth)} headingId="growth-heading" /></section>}
             {tab === "data" && <BackupPanel onRestored={() => void load()} onBusyChange={setBackupBusy} />}
             {tab === "general" && <section aria-labelledby="general-heading"><div className="section-heading"><h2 id="general-heading">通用</h2><p>让小番茄融入你的日常。</p></div><div className="settings-card">{toggle("launchOnStartup", "开机启动", "登录 Windows 后自动打开小番茄")}</div><div className="privacy-card"><span aria-hidden="true">⌂</span><h3>只属于你的本地空间</h3><p>设置和专注记录保存在这台电脑。<br />无需登录，也不会上传你的记录。</p></div></section>}
           </fieldset>

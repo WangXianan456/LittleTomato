@@ -37,12 +37,13 @@
 .onboarding-progress-dot.is-current { width: 18px; border-radius: 4px; background: var(--accent, #c84035); }
 
 .onboarding-card h2 { margin: 2px 0 0; font-size: 18px; line-height: 1.4; letter-spacing: -.2px; }
-.onboarding-card p { margin: 0; color: var(--muted, #84766b); font-size: 12px; line-height: 1.8; }
+.onboarding-card p { margin: 0; color: var(--muted, #6b5b50); font-size: 12px; line-height: 1.8; }
 
 .onboarding-card-actions { display: flex; align-items: center; justify-content: flex-end; gap: 9px; margin-top: 6px; }
-.onboarding-secondary { padding: 9px 14px; border: 1px solid var(--line, #e9e1d7); border-radius: 9px; background: var(--page, #faf7f2); color: var(--muted, #84766b); font: inherit; font-size: 12px; cursor: pointer; }
+.onboarding-secondary { padding: 9px 14px; border: 1px solid var(--line, #e9e1d7); border-radius: 9px; background: var(--page, #faf7f2); color: var(--muted, #6b5b50); font: inherit; font-size: 12px; cursor: pointer; }
 .onboarding-primary { padding: 9px 14px; border: 1px solid var(--accent, #c84035); border-radius: 9px; background: var(--accent, #c84035); color: #fffaf5; font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; }
-.onboarding-card :is(button):focus-visible { outline: 3px solid #bba16c; outline-offset: 3px; }
+.onboarding-card :is(button):focus-visible { outline: 3px solid #8a6a1f; outline-offset: 3px; }
+[data-theme="dark"] .onboarding-card :is(button):focus-visible { outline-color: #f0d18a; }
 
 [data-theme="dark"] .onboarding-card { background: var(--card, #30302b); border-color: var(--line, #48453e); color: var(--text, #f1e9df); }
 [data-theme="dark"] .onboarding-progress-dot { background: var(--line, #48453e); }

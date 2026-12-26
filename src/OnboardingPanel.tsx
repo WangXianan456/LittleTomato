@@ -40,6 +40,19 @@ export default function OnboardingPanel({ view, onPrimary, onSecondary, onAccept
   // hides the card for this launch, so a stray key press cannot permanently
   // skip the walkthrough or record a "declined" answer.
   const escapeAction = onEscape ?? secondaryAction;
+  /** Escape must also work when focus falls back to the page body. */
+  const escapeRef = useRef(escapeAction);
+  useEffect(() => { escapeRef.current = escapeAction; }, [escapeAction]);
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== "Escape" || event.defaultPrevented) return;
+      event.preventDefault();
+      event.stopPropagation();
+      escapeRef.current();
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, []);
 
   return <div className="onboarding-backdrop" data-hit="0" role="presentation">
     <section ref={card} className="onboarding-card" role="dialog" aria-modal="true" aria-labelledby={titleId} onKeyDown={event => {
@@ -56,7 +69,7 @@ export default function OnboardingPanel({ view, onPrimary, onSecondary, onAccept
         buttons[(index + (event.shiftKey ? buttons.length - 1 : 1)) % buttons.length]?.focus();
       }
     }}>
-      {isStep && <div className="onboarding-progress" role="progressbar" aria-label={onboardingUiLines.subtitle} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(view.progress * 100)}>
+      {isStep && <div className="onboarding-progress" role="progressbar" aria-label={onboardingUiLines.progressLabel} aria-valuetext={onboardingUiLines.stepOf(view.stepIndex + 1, view.stepCount)} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(view.progress * 100)}>
         {Array.from({ length: view.stepCount }, (_, index) => <span key={index} className={`onboarding-progress-dot${index < view.stepIndex ? " is-done" : ""}${index === view.stepIndex ? " is-current" : ""}`} aria-hidden="true" />)}
       </div>}
       <h2 id={titleId}>{title}</h2>

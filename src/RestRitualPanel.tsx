@@ -27,6 +27,11 @@ export default function RestRitualPanel({ view, reducedMotion, onSkipStep, onFin
   const running = view.status === "running";
   const percent = Math.min(100, Math.max(0, Math.round(view.progress * 100)));
   const stateClass = running ? "is-running" : view.status === "completed" ? "is-completed" : "is-ended";
+  /** Escape must work even after focus falls back to the page body. */
+  const callbacks = useRef({ running, onFinishEarly, onDone });
+  useEffect(() => {
+    callbacks.current = { running, onFinishEarly, onDone };
+  }, [running, onFinishEarly, onDone]);
 
   // Hand focus back to whatever opened the dialog once it closes.
   useEffect(() => {
@@ -38,7 +43,23 @@ export default function RestRitualPanel({ view, reducedMotion, onSkipStep, onFin
   // so the dialog always owns the keyboard while step ticks do not steal it.
   useEffect(() => { primary.current?.focus(); }, [running]);
 
+  // Clicking outside the panel leaves focus on the page body, where the
+  // element-level handler never sees Escape. A window-level fallback exists
+  // only while mounted and mirrors the in-panel behaviour.
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== "Escape" || event.defaultPrevented) return;
+      event.preventDefault();
+      event.stopPropagation();
+      if (callbacks.current.running) callbacks.current.onFinishEarly();
+      else callbacks.current.onDone();
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, []);
+
   return (
+    <div className="rest-ritual-backdrop" data-hit="0" role="presentation">
     <section ref={panel} data-hit="20" className={`rest-ritual-panel ${stateClass}${reducedMotion ? " is-reduced-motion" : ""}`}
       role="dialog" aria-modal="true" aria-labelledby={titleId} aria-describedby={subtitleId}
       onKeyDown={event => {
@@ -74,7 +95,7 @@ export default function RestRitualPanel({ view, reducedMotion, onSkipStep, onFin
           {view.outcomeTitle && <h3 className="rest-ritual-outcome-title">{view.outcomeTitle}</h3>}
           {view.outcomeMessage && <p className="rest-ritual-outcome-message">{view.outcomeMessage}</p>}
         </div>}
-      <div className="rest-ritual-progress" role="progressbar" aria-labelledby={titleId} aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent}>
+      <div className="rest-ritual-progress" role="progressbar" aria-labelledby={titleId} aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent} aria-valuetext={`${percent}%`}>
         <span className="rest-ritual-progress-fill" style={{ width: `${percent}%` }} />
       </div>
       <div className="rest-ritual-actions">
@@ -90,5 +111,6 @@ export default function RestRitualPanel({ view, reducedMotion, onSkipStep, onFin
       </div>
       <p className="rest-ritual-note">{view.disclaimer}<br />{view.discomfort}</p>
     </section>
+    </div>
   );
 }

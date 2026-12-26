@@ -10,8 +10,9 @@ import "./growthPanel.css";
  * 数据由父组件从 growthView(state) 取好后原样传入；组件不读时钟、不访问存储、
  * 不调用 Tauri invoke。所有用户可见文案都取自 lines.ts 已登记的表。
  */
-export default function GrowthPanel({ view, onClose }: { view: GrowthView; onClose?: () => void }) {
-  const headingId = useId();
+export default function GrowthPanel({ view, onClose, headingId: providedHeadingId }: { view: GrowthView; onClose?: () => void; headingId?: string }) {
+  const generatedHeadingId = useId();
+  const headingId = providedHeadingId ?? generatedHeadingId;
   const progress = Number.isFinite(view.progress) ? Math.min(1, Math.max(0, view.progress)) : 0;
   const progressPercent = Math.round(progress * 100);
   const energy = Number.isFinite(view.energy) ? Math.min(MAX_ENERGY, Math.max(MIN_ENERGY, view.energy)) : MIN_ENERGY;

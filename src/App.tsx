@@ -220,6 +220,9 @@ function App() {
         !storesReady,
     });
     if (!prompt) { setOnboardingPrompt(null); return; }
+    // 遥测与评分询问目前没有可执行的动作（仓库里既没有评分入口，也没有遥测实现）；
+    // 先不外露，只保留能真正生效的“开机自动出现”。
+    if (prompt.kind === "ask" && prompt.ask !== "autostart") { setOnboardingPrompt(null); return; }
     const view = onboardingView(prompt);
     // 轮询每秒都会重算；内容不变时不要制造新对象，避免每秒无谓重渲染。
     const key = JSON.stringify(view);
@@ -419,6 +422,7 @@ function App() {
     // 末步“开始专注”：沿用计时器当前允许的动作，避免暂停/已完成状态下点出错误。
     applyOnboarding({ type: "advance" });
     setOnboardingPrompt(null);
+    focusPet();
     const nextAction = timer ? primaryAction(timer).action : "start";
     void act(nextAction);
   }
@@ -427,18 +431,21 @@ function App() {
     onboardingDismissedRef.current = false;
     applyOnboarding({ type: "skip_all" });
     setOnboardingPrompt(null);
+    focusPet();
   }
 
   /** Esc 只收起本轮引导，不写任何状态，也不把询问永久判死。 */
   function onboardingEscape() {
     onboardingDismissedRef.current = true;
     setOnboardingPrompt(null);
+    focusPet();
   }
 
   async function onboardingAccept() {
     const view = onboardingPromptRef.current;
     if (!view || view.kind !== "ask") return;
     setOnboardingPrompt(null);
+    focusPet();
     // 只有“开机自动出现”需要立刻落到设置里；其余询问只记录在本地，不联网。
     if (view.ask === "autostart") {
       try {
@@ -457,6 +464,12 @@ function App() {
     if (!view || view.kind !== "ask") return;
     applyOnboarding({ type: "ask_response", ask: view.ask, response: "declined" });
     setOnboardingPrompt(null);
+    focusPet();
+  }
+
+  /** 关闭模态浮层后把键盘焦点还给桌宠，避免焦点掉回 body。 */
+  function focusPet() {
+    window.setTimeout(() => physics.stage.current?.focus(), 0);
   }
 
   useEffect(() => {
@@ -584,6 +597,7 @@ function App() {
         <div data-hit="12" className="reminder-actions">{reminderActions(reminder).map(item => item.id === "snooze"
           ? <button key={item.id} data-hit="12" type="button" className="reminder-snooze" disabled={busy} aria-expanded={snoozeOpen} onClick={() => setSnoozeOpen(value => !value)}>{item.label}</button>
           : <button key={item.id} data-hit="12" type="button" className={`reminder-${item.id}`} disabled={busy} onClick={() => runReminder(item.id)}>{item.label}</button>)}</div>
+        {completed && timer?.phase === "focus" && !ritual && <button data-hit="12" type="button" className="ritual-entry" onClick={() => { setSnoozeOpen(false); setRitual(startRestRitual()); }}>{restRitualLines.title}</button>}
         {snoozeOpen && <div data-hit="12" className="reminder-snooze-options" role="group" aria-label="延后提醒时间">{snoozeOptions.map(minutes => <button key={minutes} data-hit="12" type="button" disabled={busy} onClick={() => void remind("snooze", minutes)}>{minutes} 分钟</button>)}</div>}
       </section>}
       <footer data-hit="8" className="runtime-status" aria-hidden={!expanded} inert={!expanded}><span title={`${growthSnapshot.stageLabel} · ${growthSnapshot.stageNote}`}>已完成 {count} 次 · {growthSnapshot.stageLabel}</span><button ref={interactionEntry} className="settings-entry" type="button" aria-label="打开互动" aria-expanded={interactionOpen} onClick={() => setInteractionOpen(value => !value)}>♡ 互动</button><button className="settings-entry" type="button" aria-label="打开设置" title="设置" onClick={() => void invoke("open_settings").catch(() => setError(true))}>⚙ 设置</button><button className="settings-entry" type="button" aria-label="收起信息栏" onClick={collapse}>收起</button></footer>
@@ -594,9 +608,9 @@ function App() {
         <p className="interaction-hint">点击角色也能摸摸它，按住可以拖动。<br />互动不会暂停或重置你的计时。</p>
       </section>}
       </div>
-      {celebration && <CelebrationView celebration={celebration} reducedMotion={reducedMotion} onDone={() => setCelebration(null)} />}
+      {celebration && <CelebrationView celebration={celebration} reducedMotion={reducedMotion} onDone={() => { setCelebration(null); focusPet(); }} />}
       {onboardingPrompt && <OnboardingPanel view={onboardingPrompt} onPrimary={onboardingPrimary} onSecondary={onboardingSecondary} onAccept={onboardingAccept} onDecline={onboardingDecline} onEscape={onboardingEscape} />}
-      {ritual && <RestRitualPanel view={restRitualView(ritual)} reducedMotion={reducedMotion} onSkipStep={() => setRitual(current => (current ? skipRestRitualStep(current) : current))} onFinishEarly={() => setRitual(current => (current ? finishRestRitual(current, "ended") : current))} onRestart={() => setRitual(startRestRitual())} onDone={() => setRitual(null)} />}
+      {ritual && <RestRitualPanel view={restRitualView(ritual)} reducedMotion={reducedMotion} onSkipStep={() => setRitual(current => (current ? skipRestRitualStep(current) : current))} onFinishEarly={() => setRitual(current => (current ? finishRestRitual(current, "ended") : current))} onRestart={() => setRitual(startRestRitual())} onDone={() => { setRitual(null); focusPet(); }} />}
       {quit && <ConfirmDialog title="退出小番茄" confirmLabel="保存并退出" onCancel={() => setQuit(false)} onConfirm={() => void invoke("quit_app").catch(() => setError(true))}>先休息一下？计时进度会保存，下次回来可以继续。</ConfirmDialog>}
       {resetConfirm && <ConfirmDialog title="结束这一轮？" cancelLabel="继续这一轮" confirmLabel="结束并重置" busy={busy} onCancel={() => setResetConfirm(false)} onConfirm={() => { void act("reset").then(ok => { if (ok) setResetConfirm(false); }); }}>这一轮不会计入已完成次数。想稍后继续，可以先取消再暂停。</ConfirmDialog>}
     </main>

@@ -147,6 +147,8 @@ export const restRitualLines = {
 export const onboardingUiLines = {
   title: "欢迎来到小番茄",
   subtitle: "三步就好，随时可以跳过。",
+  progressLabel: "引导进度",
+  stepOf: (index: number, total: number) => `第 ${index} 步，共 ${total} 步`,
   steps: {
     meet_pet: { title: "认识你的伙伴", body: "它就在桌面上，点一下试试。" },
     try_interaction: { title: "和它互动一下", body: "右键有摸摸和伸展可选。" },
@@ -298,6 +300,11 @@ export function validateContent(): { issues: LineIssue[]; checked: number } {
 
   for (const [key, value] of Object.entries(onboardingUiLines)) {
     if (typeof value === "string") check(`onboardingUiLines.${key}`, value);
+  }
+  for (const total of [1, 3]) {
+    for (const index of [1, 2, 3]) {
+      if (index <= total) check(`onboardingUiLines.stepOf(${index},${total})`, onboardingUiLines.stepOf(index, total), MAX_LINE_CHARS);
+    }
   }
   collectTable(onboardingUiLines.steps, "onboardingUiLines.steps", MAX_LINE_CHARS, check);
   collectTable(onboardingUiLines.actions, "onboardingUiLines.actions", MAX_SHORT_CHARS, check);

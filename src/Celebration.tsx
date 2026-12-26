@@ -10,7 +10,7 @@
  * All visible copy comes from `celebration` (built out of the registered
  * tables in ./lines.ts) plus `celebrationUiLines.close` for the dismiss button.
  */
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { Celebration } from "./celebrationMoments.ts";
 import { celebrationUiLines } from "./lines.ts";
 import "./celebration.css";
@@ -26,6 +26,8 @@ export default function Celebration({ celebration, reducedMotion, onDone }: {
   // The host re-renders on every timer tick and may pass a fresh callback each
   // render; keeping it in a ref means those renders do not restart the timer.
   const onDoneRef = useRef(onDone);
+  /** 键盘用户把焦点移进卡片时暂停自动消失，避免 5 秒后焦点掉回 body。 */
+  const [focusWithin, setFocusWithin] = useState(false);
   useEffect(() => {
     onDoneRef.current = onDone;
   }, [onDone]);
@@ -34,9 +36,10 @@ export default function Celebration({ celebration, reducedMotion, onDone }: {
   // unmounting always clears it. A new `kind`/`stage` pair is a new moment,
   // while re-rendering the same celebration keeps the original deadline.
   useEffect(() => {
+    if (focusWithin) return undefined;
     const timer = window.setTimeout(() => onDoneRef.current(), CELEBRATION_AUTO_DISMISS_MS);
     return () => window.clearTimeout(timer);
-  }, [celebration.kind, celebration.stage]);
+  }, [celebration.kind, celebration.stage, focusWithin]);
 
   return (
     <section
@@ -44,6 +47,9 @@ export default function Celebration({ celebration, reducedMotion, onDone }: {
       className={`celebration-card${reducedMotion ? " is-reduced-motion" : ""}`}
       role="status"
       aria-live="polite"
+      aria-atomic="true"
+      onFocus={() => setFocusWithin(true)}
+      onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setFocusWithin(false); }}
     >
       {!reducedMotion && (
         <span className="celebration-confetti" aria-hidden="true">
