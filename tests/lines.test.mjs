@@ -84,8 +84,10 @@ test("restRitualLines is fully registered and grows the validateContent count", 
   assert.ok(entries.length > 0);
   const { issues, checked } = validateContent();
   assert.deepEqual(issues, []);
-  // 217 entries were checked before restRitualLines was registered.
-  assert.equal(checked, 217 + entries.length);
+  // 347 entries are checked before restRitualLines: 217 for the original
+  // fifteen companions, plus 130 for the ten original companions added on
+  // 2026-12-23. Keep this baseline explicit so new copy has to be registered.
+  assert.equal(checked, 347 + entries.length);
 });
 
 test("restRitualLines passes the contract and its action labels stay short", () => {
