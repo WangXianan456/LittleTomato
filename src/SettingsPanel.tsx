@@ -1,4 +1,4 @@
-import { useEffect, useState, useRef } from "react";
+import { useEffect, useId, useState, useRef } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { getCurrentWindow } from "@tauri-apps/api/window";
@@ -32,6 +32,8 @@ export default function SettingsPanel() {
   const saving = useRef(false);
   const form = useRef<HTMLFormElement>(null);
   const content = useRef<HTMLDivElement>(null);
+  /** 分类导航与内容区共用的 id：tab 按钮用 aria-controls 指到内容区（视觉不变）。 */
+  const contentId = useId();
   const theme = useColorTheme(draft.theme);
   // 角色数量由 characters 派生，避免加角色后仍显示旧的“25 / 15 / 10”。
   const cartoonCount = cartoonIds.length;
@@ -117,8 +119,8 @@ export default function SettingsPanel() {
     <header className="settings-header"><span className="brand-tomato" aria-hidden="true">●</span><div><h1>小番茄设置</h1><p>找到适合你的陪伴节奏。</p></div><span className="local-badge">本地保存</span></header>
     <form ref={form} className="settings-form" onSubmit={save}>
       <div className="settings-body">
-        <nav className="settings-nav" aria-label="设置分类">{tabs.map(item => <button key={item.id} type="button" aria-current={tab === item.id ? "page" : undefined} onClick={() => setTab(item.id)}><span aria-hidden="true">{item.icon}</span>{item.label}</button>)}</nav>
-        <div ref={content} className="settings-content">
+        <nav className="settings-nav" role="tablist" aria-label="设置分类">{tabs.map(item => <button key={item.id} type="button" role="tab" aria-selected={tab === item.id} aria-controls={contentId} aria-current={tab === item.id ? "page" : undefined} onClick={() => setTab(item.id)}><span aria-hidden="true">{item.icon}</span>{item.label}</button>)}</nav>
+        <div ref={content} className="settings-content" id={contentId} role="tabpanel">
           {!saved && <div role="status" className="settings-loading">{failed ? <><p>{notice}</p><button type="button" onClick={() => void load()}>重新读取</button></> : "正在读取你的设置…"}</div>}
           <fieldset disabled={!saved || busy || backupBusy}>
             {tab === "characters" && <section aria-labelledby="characters-heading"><div className="section-heading"><span className="collection-label">MEET YOUR LITTLE FRIENDS</span><h2 id="characters-heading">今天，想和谁一起？</h2><p>{characters.length} 位小伙伴，同一份陪伴。选好后点击保存。</p></div><div className="collection-filter" aria-label="角色分类">{([{ id: "all", label: `全部 · ${characters.length}` }, { id: "original", label: `原创伙伴 · ${originalCount}` }, { id: "cartoon", label: `卡通伙伴 · ${cartoonCount}` }] as const).map(item => <button key={item.id} type="button" aria-pressed={collection === item.id} onClick={() => setCollection(item.id)}>{item.label}</button>)}</div><div className="character-grid" role="group" aria-label="选择桌宠角色">{characters.filter(item => collection === "all" || cartoonIds.includes(item.id) === (collection === "cartoon")).map(item => <button key={item.id} type="button" className="character-card" aria-pressed={draft.character === item.id} aria-label={item.name} onClick={() => update("character", item.id)}><span className="character-art reduce-motion" data-palette={item.id} style={paletteVars(item.id) as React.CSSProperties}><span className="tomato" data-character={item.id}><PetFeatures character={item.id} /></span></span><span className="character-name">{item.name}<span className="character-check" aria-hidden="true">{draft.character === item.id ? "✓" : "+"}</span></span><span className="character-subtitle">{item.subtitle}</span></button>)}</div><p className="character-hint">切换伙伴会保留你的计时与专注记录。</p></section>}

@@ -45,9 +45,6 @@ export default function Celebration({ celebration, reducedMotion, onDone }: {
     <section
       data-hit="20"
       className={`celebration-card${reducedMotion ? " is-reduced-motion" : ""}`}
-      role="status"
-      aria-live="polite"
-      aria-atomic="true"
       onFocus={() => setFocusWithin(true)}
       onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setFocusWithin(false); }}
     >
@@ -56,8 +53,13 @@ export default function Celebration({ celebration, reducedMotion, onDone }: {
           <i /><i /><i /><i /><i /><i />
         </span>
       )}
-      <p className="celebration-title">{celebration.title}</p>
-      <p className="celebration-body">{celebration.body}</p>
+      {/* Only the announcement text lives in the live region: the dismiss button stays
+          outside it, so a status region never contains an interactive control. The
+          wrapper copies the card's own grid/gap so the visible layout is unchanged. */}
+      <div className="celebration-status" role="status" aria-live="polite" aria-atomic="true" style={{ display: "grid", gap: 3 }}>
+        <p className="celebration-title">{celebration.title}</p>
+        <p className="celebration-body">{celebration.body}</p>
+      </div>
       <div className="celebration-actions">
         <button data-hit="12" type="button" className="celebration-close" onClick={onDone}>{celebrationUiLines.close}</button>
       </div>

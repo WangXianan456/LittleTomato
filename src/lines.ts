@@ -11,6 +11,8 @@ import { characters } from "./characters.ts";
 export const MAX_LINE_CHARS = 40;
 /** 按钮、动作标签等短文案的上限。 */
 export const MAX_SHORT_CHARS = 12;
+/** 无障碍描述（屏幕阅读器长句）的上限；比气泡长，但同样不许无界增长。 */
+export const MAX_ARIA_CHARS = 60;
 
 export type InteractionKind = "pet" | "wave" | "stretch";
 
@@ -225,6 +227,93 @@ export const celebrationUiLines = {
   close: "知道啦",
 } as const;
 
+/**
+ * 桌宠窗口自身的界面文案：计时状态与按钮、页脚、互动面板、确认对话框、
+ * 气泡拖动提示与无障碍标签。原先散落在 `App.tsx` 里的中文字面量全部登记在这里，
+ * 组件只引用、不再自带文案；带角色名/次数/分钟数的用模板函数。
+ */
+export const petWindowLines = {
+  /** 计时卡片左上角的状态词；没有快照时显示 `preparing`。 */
+  timerStates: {
+    running: "进行中",
+    paused: "已暂停",
+    completed: "已完成",
+    ready: "准备好了",
+    preparing: "正在准备",
+  },
+  /** 计时卡片主按钮的文案；动作 id 仍由 `primaryAction()` 决定。 */
+  timerButtons: {
+    // 开始/休息/专注 已有登记，直接复用，避免同一句文案出现两份。
+    start: restRitualLines.actions.start,
+    pause: "暂停",
+    resume: "继续",
+    rest: reminderActionLines.rest,
+    focus: reminderActionLines.focus,
+    preparing: "准备中",
+  },
+  /** 计时卡片的无障碍标签与图标按钮文案。 */
+  timerCard: {
+    aria: "计时器",
+    progressAria: "本轮进度",
+    skipAria: "跳过，回到专注",
+    resetAria: "提前结束并重置",
+  },
+  /** 气泡上“拖我也可以移动小番茄”的提示。 */
+  bubble: {
+    dragTitle: "拖动气泡也可以移动小番茄",
+  },
+  /** 桌宠本体的无障碍标签与操作描述。 */
+  pet: {
+    ariaLabel: (name: string) => `和${name}说话；按住拖动可移动`,
+    ariaDescription: "单击摸摸，双击展开或收起信息，按住拖动，右键打开互动；键盘 Enter 或空格切换信息",
+  },
+  /** 信息栏页脚：完成次数、互动/设置入口与收起按钮。 */
+  footer: {
+    progress: (completed: number, stage: string) => `已完成 ${completed} 次 · ${stage}`,
+    interactions: "互动",
+    settings: "设置",
+    collapse: "收起",
+    openInteractionsAria: "打开互动",
+    openSettingsAria: "打开设置",
+    settingsTitle: "设置",
+    collapseAria: "收起信息栏",
+  },
+  /** 提醒面板：标题、延后状态与延后分钟数。 */
+  reminder: {
+    panelAria: (name: string) => `${name}的提醒`,
+    snoozed: (summary: string) => `已延后，${summary}`,
+    snoozeOptionsAria: "延后提醒时间",
+    snoozeMinutes: (minutes: number) => `${minutes} 分钟`,
+  },
+  /** 互动面板的标题、选项标签、两行提示与关闭按钮。 */
+  interactions: {
+    panelAria: "伙伴互动",
+    title: (name: string) => `和${name}待一会儿`,
+    closeAria: "关闭互动",
+    options: {
+      pet: "摸摸",
+      wave: "打招呼",
+      stretch: "伸懒腰",
+    },
+    hintFirst: "点击角色也能摸摸它，按住可以拖动。",
+    hintSecond: "互动不会暂停或重置你的计时。",
+  },
+  /** 退出与结束本轮的确认对话框。 */
+  dialogs: {
+    quit: {
+      title: "退出小番茄",
+      confirm: "保存并退出",
+      body: "先休息一下？计时进度会保存，下次回来可以继续。",
+    },
+    reset: {
+      title: "结束这一轮？",
+      cancel: "继续这一轮",
+      confirm: "结束并重置",
+      body: "这一轮不会计入已完成次数。想稍后继续，可以先取消再暂停。",
+    },
+  },
+} as const;
+
 /** 按码点计数，emoji 不会被算成两个字符。 */
 export function lineLength(line: string) {
   return [...line].length;
@@ -327,6 +416,56 @@ export function validateContent(): { issues: LineIssue[]; checked: number } {
   check("celebrationUiLines.close", celebrationUiLines.close, MAX_SHORT_CHARS);
 
   const names = characters.map(item => item.name);
+
+  for (const [key, value] of Object.entries(petWindowLines.timerStates)) {
+    check(`petWindowLines.timerStates.${key}`, value, MAX_SHORT_CHARS);
+  }
+  for (const [key, value] of Object.entries(petWindowLines.timerButtons)) {
+    check(`petWindowLines.timerButtons.${key}`, value, MAX_SHORT_CHARS);
+  }
+  for (const [key, value] of Object.entries(petWindowLines.timerCard)) {
+    check(`petWindowLines.timerCard.${key}`, value, MAX_SHORT_CHARS);
+  }
+  check("petWindowLines.bubble.dragTitle", petWindowLines.bubble.dragTitle);
+  for (const name of names) {
+    check(`petWindowLines.pet.ariaLabel(${name})`, petWindowLines.pet.ariaLabel(name));
+    check(`petWindowLines.reminder.panelAria(${name})`, petWindowLines.reminder.panelAria(name));
+    check(`petWindowLines.interactions.title(${name})`, petWindowLines.interactions.title(name));
+  }
+  check("petWindowLines.pet.ariaDescription", petWindowLines.pet.ariaDescription, MAX_ARIA_CHARS);
+  for (const completed of [0, 3]) {
+    for (const stage of Object.values(growthUiLines.stages)) {
+      check(`petWindowLines.footer.progress(${completed},${stage})`, petWindowLines.footer.progress(completed, stage));
+    }
+  }
+  check("petWindowLines.footer.interactions", petWindowLines.footer.interactions, MAX_SHORT_CHARS);
+  check("petWindowLines.footer.settings", petWindowLines.footer.settings, MAX_SHORT_CHARS);
+  check("petWindowLines.footer.collapse", petWindowLines.footer.collapse, MAX_SHORT_CHARS);
+  check("petWindowLines.footer.openInteractionsAria", petWindowLines.footer.openInteractionsAria, MAX_SHORT_CHARS);
+  check("petWindowLines.footer.openSettingsAria", petWindowLines.footer.openSettingsAria, MAX_SHORT_CHARS);
+  check("petWindowLines.footer.settingsTitle", petWindowLines.footer.settingsTitle, MAX_SHORT_CHARS);
+  check("petWindowLines.footer.collapseAria", petWindowLines.footer.collapseAria, MAX_SHORT_CHARS);
+  for (const minutes of [5, 10, 15]) {
+    check(`petWindowLines.reminder.snoozed(${minutes})`, petWindowLines.reminder.snoozed(snoozeLines.remaining(minutes)));
+    check(`petWindowLines.reminder.snoozeMinutes(${minutes})`, petWindowLines.reminder.snoozeMinutes(minutes), MAX_SHORT_CHARS);
+  }
+  check("petWindowLines.reminder.snoozeOptionsAria", petWindowLines.reminder.snoozeOptionsAria, MAX_SHORT_CHARS);
+  check("petWindowLines.interactions.panelAria", petWindowLines.interactions.panelAria, MAX_SHORT_CHARS);
+  check("petWindowLines.interactions.closeAria", petWindowLines.interactions.closeAria, MAX_SHORT_CHARS);
+  for (const [key, value] of Object.entries(petWindowLines.interactions.options)) {
+    check(`petWindowLines.interactions.options.${key}`, value, MAX_SHORT_CHARS);
+  }
+  check("petWindowLines.interactions.hintFirst", petWindowLines.interactions.hintFirst);
+  check("petWindowLines.interactions.hintSecond", petWindowLines.interactions.hintSecond);
+  for (const key of ["title", "confirm"] as const) {
+    check(`petWindowLines.dialogs.quit.${key}`, petWindowLines.dialogs.quit[key], MAX_SHORT_CHARS);
+  }
+  check("petWindowLines.dialogs.quit.body", petWindowLines.dialogs.quit.body);
+  for (const key of ["title", "cancel", "confirm"] as const) {
+    check(`petWindowLines.dialogs.reset.${key}`, petWindowLines.dialogs.reset[key], MAX_SHORT_CHARS);
+  }
+  check("petWindowLines.dialogs.reset.body", petWindowLines.dialogs.reset.body);
+
   for (const [key, template] of Object.entries(reminderTemplates)) {
     for (const name of names) check(`reminderTemplates.${key}(${name})`, template(name));
   }

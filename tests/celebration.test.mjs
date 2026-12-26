@@ -266,6 +266,17 @@ test("Celebration.tsx is a controlled, non-focus-stealing status card", () => {
   assert.match(source, /is-reduced-motion/);
   assert.match(source, /\{!reducedMotion &&/, "confetti is skipped in reduced motion");
   assert.match(source, /import "\.\/celebration\.css"/);
+  // The live region carries only announcement text: a status region must not contain
+  // the clickable dismiss control, so the button lives outside the labelled container.
+  const statusStart = source.indexOf('role="status"');
+  const statusEnd = source.indexOf("</div>", statusStart);
+  assert.ok(statusStart >= 0 && statusEnd > statusStart, "role=status must wrap its own container");
+  const liveRegion = source.slice(statusStart, statusEnd);
+  assert.ok(liveRegion.includes("{celebration.title}"), "the title is announced inside role=status");
+  assert.ok(liveRegion.includes("{celebration.body}"), "the body is announced inside role=status");
+  assert.equal(liveRegion.includes("<button"), false, "role=status must not contain a clickable button");
+  assert.equal(liveRegion.includes("celebrationUiLines.close"), false, "the close label must stay outside role=status");
+  assert.ok(source.indexOf("<button", statusEnd) > statusEnd, "the close button sits after the live region");
   assert.equal(source.includes("autoFocus"), false, "an overlay must not steal focus");
   assert.equal(source.includes(".focus()"), false, "an overlay must not steal focus");
   assert.equal(source.includes("document.activeElement"), false, "an overlay must not steal focus");

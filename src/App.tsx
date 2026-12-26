@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { getCurrentWindow } from "@tauri-apps/api/window";
@@ -16,7 +16,7 @@ import "./petPhysics.css";
 import "./characterAura.css";
 import "./characterMood.css";
 import { reminderActions, reminderMessage, snoozeOptions, snoozeSummary, type ReminderActionId, type ReminderSnapshot } from "./reminder";
-import { characterLines, speechLines } from "./lines.ts";
+import { characterLines, growthUiLines, petWindowLines, speechLines } from "./lines.ts";
 import { playReminderChime } from "./sound.ts";
 import type { Presence } from "./presence.ts";
 import "./reminder.css";
@@ -76,6 +76,15 @@ const ambientStore = createStateStore<AmbientHistory>(stateTransport, {
 /** 每次启动只记录一次 launch；StrictMode 在开发态会重复挂载，因此放在模块作用域。 */
 let launchRecorded = false;
 
+/** 主按钮的文案按计时状态从登记表取；动作 id 仍由 timer.ts 的 `primaryAction()` 决定。 */
+function primaryActionLabel(timer: Snapshot | null) {
+  if (!timer) return petWindowLines.timerButtons.preparing;
+  if (timer.status === "running") return petWindowLines.timerButtons.pause;
+  if (timer.status === "paused") return petWindowLines.timerButtons.resume;
+  if (timer.status === "completed") return timer.phase === "focus" ? petWindowLines.timerButtons.rest : petWindowLines.timerButtons.focus;
+  return petWindowLines.timerButtons.start;
+}
+
 function App() {
   const [timer, setTimer] = useState<Snapshot | null>(null);
   const [count, setCount] = useState(0);
@@ -132,6 +141,10 @@ function App() {
   const onboardingDismissedRef = useRef(false);
   const promptKeyRef = useRef("");
   const growthSnapshot = growthView(growth);
+  // aria-controls 需要稳定 id；useId 在不同 webview/实例下不会冲突。
+  const timerCardId = useId();
+  const runtimeStatusId = useId();
+  const interactionsId = useId();
 
   /** 轮询节奏依赖最新的 render/settle 状态，state 在空依赖 effect 里是陈旧闭包，所以同步维护 ref。 */
   function applyRenderPaused(value: boolean) {
@@ -559,7 +572,7 @@ function App() {
   const snooze = reminder ? snoozeSummary(reminder) : null;
   const storeIssue = growthStore.health().fellBack || onboardingStore.health().fellBack || ambientStore.health().fellBack;
   const speech = error || persistError ? (storeIssue ? speechLines.storageIssue : speechLines.error) : timer?.recovery ? recoveryMessage(timer.recoveryReason) : completed ? (timer.phase === "focus" ? speechLines.focusCompleted : speechLines.restCompleted) : reaction ? message : sleeping ? speechLines.sleeping : running ? (timer.phase === "focus" ? speechLines.focusing : speechLines.resting) : message;
-  const action = timer ? primaryAction(timer) : { action: "start", label: "准备中" };
+  const action = timer ? primaryAction(timer).action : "start";
 
   return (
     <main ref={root} className={`pet-window ${expanded ? "is-expanded" : "is-compact"} ${reducedMotion ? "reduce-motion" : ""}`} data-theme={theme} data-sleeping={sleeping ? "true" : "false"} data-render-paused={renderPaused ? "true" : "false"} data-celebration={celebration ? "true" : "false"} style={{ "--pet-scale": settings.petSize / 160 } as React.CSSProperties}
@@ -569,10 +582,10 @@ function App() {
       onKeyDown={event => { if (event.key === "Escape" && !quit && !resetConfirm && !interactionOpen && !snoozeOpen && !ritual && !onboardingPrompt) { event.preventDefault(); collapse(); } }}>
       <div style={{ display: "contents" }} inert={quit || resetConfirm || Boolean(ritual) || Boolean(onboardingPrompt)}>
       <section data-hit="22" className="speech-bubble" aria-live={expanded ? "polite" : "off"} aria-hidden={!expanded} inert={!expanded}
-        onPointerDown={event => { if (event.button === 0) void getCurrentWindow().startDragging().catch(() => setError(true)); }} title="拖动气泡也可以移动小番茄">
+        onPointerDown={event => { if (event.button === 0) void getCurrentWindow().startDragging().catch(() => setError(true)); }} title={petWindowLines.bubble.dragTitle}>
         <p>{speech}</p><span className="speech-tail" aria-hidden="true" />
       </section>
-      <button ref={physics.stage} data-hit="62" className="pet-stage" type="button" aria-label={`和${character.name}说话；按住拖动可移动`} aria-description="单击摸摸，双击展开或收起信息，按住拖动，右键打开互动；键盘 Enter 或空格切换信息" aria-expanded={expanded}
+      <button ref={physics.stage} data-hit="62" className="pet-stage" type="button" aria-label={petWindowLines.pet.ariaLabel(character.name)} aria-description={petWindowLines.pet.ariaDescription} aria-expanded={expanded} aria-controls={`${timerCardId} ${runtimeStatusId}`}
         style={paletteVars(character.id) as React.CSSProperties}
         onPointerDown={e => {
           if (e.button === 0) {
@@ -605,37 +618,38 @@ function App() {
         <GrowthAccents accent={growthAccent(growth)} reducedMotion={reducedMotion} />
         {sleeping && <span className="sleep-zzz" aria-hidden="true">Zzz</span>}
       </button>
-      <section data-hit="20" className="timer-card" aria-label="计时器" aria-hidden={!expanded} inert={!expanded}>
-        <div className="timer-copy"><span className="timer-state">{timer ? `${phaseLabel(timer.phase)} · ${running ? "进行中" : timer.status === "paused" ? "已暂停" : completed ? "已完成" : "准备好了"}` : "正在准备"}</span><strong>{formatTime(timer?.remainingSeconds ?? 1500)}</strong></div>
+      <section data-hit="20" className="timer-card" id={timerCardId} aria-label={petWindowLines.timerCard.aria} aria-hidden={!expanded} inert={!expanded}>
+        <div className="timer-copy"><span className="timer-state">{timer ? `${phaseLabel(timer.phase)} · ${running ? petWindowLines.timerStates.running : timer.status === "paused" ? petWindowLines.timerStates.paused : completed ? petWindowLines.timerStates.completed : petWindowLines.timerStates.ready}` : petWindowLines.timerStates.preparing}</span><strong>{formatTime(timer?.remainingSeconds ?? 1500)}</strong></div>
         <div className="timer-actions">
-          {!reminderDue && <button className="primary-action" disabled={!timer || busy} onClick={() => void act(action.action)}>{action.label}</button>}
-          <button className="icon-action" disabled={!timer || busy} onClick={() => { if (timer?.status === "running" || timer?.status === "paused") setResetConfirm(true); else void act(completed && timer?.phase === "focus" ? "skip" : "reset"); }} aria-label={completed ? "跳过，回到专注" : "提前结束并重置"} title={completed ? "跳过，回到专注" : "提前结束并重置"}>↻</button>
+          {!reminderDue && <button className="primary-action" disabled={!timer || busy} onClick={() => void act(action)}>{primaryActionLabel(timer)}</button>}
+          <button className="icon-action" disabled={!timer || busy} onClick={() => { if (timer?.status === "running" || timer?.status === "paused") setResetConfirm(true); else void act(completed && timer?.phase === "focus" ? "skip" : "reset"); }} aria-label={completed ? petWindowLines.timerCard.skipAria : petWindowLines.timerCard.resetAria} title={completed ? petWindowLines.timerCard.skipAria : petWindowLines.timerCard.resetAria}>↻</button>
         </div>
-        <div className="timer-progress" data-rest={timer?.phase !== "focus"} role="progressbar" aria-label="本轮进度" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(progressPercent(timer))}><span style={{ width: `${progressPercent(timer)}%` }} /></div>
+        <div className="timer-progress" data-rest={timer?.phase !== "focus"} role="progressbar" aria-label={petWindowLines.timerCard.progressAria} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(progressPercent(timer))}><span style={{ width: `${progressPercent(timer)}%` }} /></div>
       </section>
-      {reminder && <section data-hit="20" className={`reminder-panel ${reminderDue ? "is-pending" : "is-snoozed"}`} aria-label={`${character.name}的提醒`} aria-hidden={!expanded} inert={!expanded}
+      {reminder && <section data-hit="20" className={`reminder-panel ${reminderDue ? "is-pending" : "is-snoozed"}`} aria-label={petWindowLines.reminder.panelAria(character.name)} aria-hidden={!expanded} inert={!expanded}
         onKeyDown={event => { if (event.key === "Escape" && snoozeOpen) { event.preventDefault(); setSnoozeOpen(false); } }}>
         <p data-hit="6" className="reminder-message" aria-live="polite">{reminderMessage(reminder, character.name)}</p>
-        {snooze && <span data-hit="6" className="reminder-snooze-status">已延后，{snooze}</span>}
+        {snooze && <span data-hit="6" className="reminder-snooze-status">{petWindowLines.reminder.snoozed(snooze)}</span>}
         <div data-hit="12" className="reminder-actions">{reminderActions(reminder).map(item => item.id === "snooze"
           ? <button key={item.id} data-hit="12" type="button" className="reminder-snooze" disabled={busy} aria-expanded={snoozeOpen} onClick={() => setSnoozeOpen(value => !value)}>{item.label}</button>
           : <button key={item.id} data-hit="12" type="button" className={`reminder-${item.id}`} disabled={busy} onClick={() => runReminder(item.id)}>{item.label}</button>)}</div>
         {completed && timer?.phase === "focus" && !ritual && <button data-hit="12" type="button" className="ritual-entry" onClick={() => { setSnoozeOpen(false); setRitual(startRestRitual()); }}>{restRitualLines.title}</button>}
-        {snoozeOpen && <div data-hit="12" className="reminder-snooze-options" role="group" aria-label="延后提醒时间">{snoozeOptions.map(minutes => <button key={minutes} data-hit="12" type="button" disabled={busy} onClick={() => void remind("snooze", minutes)}>{minutes} 分钟</button>)}</div>}
+        {snoozeOpen && <div data-hit="12" className="reminder-snooze-options" role="group" aria-label={petWindowLines.reminder.snoozeOptionsAria}>{snoozeOptions.map(minutes => <button key={minutes} data-hit="12" type="button" disabled={busy} onClick={() => void remind("snooze", minutes)}>{petWindowLines.reminder.snoozeMinutes(minutes)}</button>)}</div>}
       </section>}
-      <footer data-hit="8" className="runtime-status" aria-hidden={!expanded} inert={!expanded}><span title={`${growthSnapshot.stageLabel} · ${growthSnapshot.stageNote}`}>已完成 {count} 次 · {growthSnapshot.stageLabel}</span><button ref={interactionEntry} className="settings-entry" type="button" aria-label="打开互动" aria-expanded={interactionOpen} onClick={() => setInteractionOpen(value => !value)}>♡ 互动</button><button className="settings-entry" type="button" aria-label="打开设置" title="设置" onClick={() => void invoke("open_settings").catch(() => setError(true))}>⚙ 设置</button><button className="settings-entry" type="button" aria-label="收起信息栏" onClick={collapse}>收起</button></footer>
-      {interactionOpen && <section ref={interactionPanel} data-hit="18" className="pet-interactions" aria-label="伙伴互动" onKeyDown={e => { if (e.key === "Escape") { e.preventDefault(); closeInteractions(); } }}>
-        <div className="interaction-heading"><strong>和{character.name}待一会儿</strong><button type="button" aria-label="关闭互动" onClick={closeInteractions}>×</button></div>
-        <div className="interaction-options">{([{ id: "pet", label: "摸摸", icon: "♡" }, { id: "wave", label: "打招呼", icon: "☀" }, { id: "stretch", label: "伸懒腰", icon: "↟" }] as const).map(item => <button type="button" key={item.id} onClick={() => { interact(item.id); closeInteractions(); }}><span aria-hidden="true">{item.icon}</span>{item.label}</button>)}</div>
+      <footer data-hit="8" className="runtime-status" id={runtimeStatusId} aria-hidden={!expanded} inert={!expanded}><span title={`${growthSnapshot.stageLabel} · ${growthSnapshot.stageNote}`}>{petWindowLines.footer.progress(count, growthSnapshot.stageLabel)}</span><button ref={interactionEntry} className="settings-entry" type="button" aria-label={petWindowLines.footer.openInteractionsAria} aria-expanded={interactionOpen} aria-controls={interactionsId} onClick={() => setInteractionOpen(value => !value)}>♡ {petWindowLines.footer.interactions}</button><button className="settings-entry" type="button" aria-label={petWindowLines.footer.openSettingsAria} title={petWindowLines.footer.settingsTitle} onClick={() => void invoke("open_settings").catch(() => setError(true))}>⚙ {petWindowLines.footer.settings}</button><button className="settings-entry" type="button" aria-label={petWindowLines.footer.collapseAria} aria-controls={`${timerCardId} ${runtimeStatusId}`} onClick={collapse}>{petWindowLines.footer.collapse}</button></footer>
+      {interactionOpen && <section ref={interactionPanel} id={interactionsId} data-hit="18" className="pet-interactions" aria-label={petWindowLines.interactions.panelAria} onKeyDown={e => { if (e.key === "Escape") { e.preventDefault(); closeInteractions(); } }}>
+        <div className="interaction-heading"><strong>{petWindowLines.interactions.title(character.name)}</strong><button type="button" aria-label={petWindowLines.interactions.closeAria} onClick={closeInteractions}>×</button></div>
+        <div className="interaction-options">{([{ id: "pet", label: petWindowLines.interactions.options.pet, icon: "♡" }, { id: "wave", label: petWindowLines.interactions.options.wave, icon: "☀" }, { id: "stretch", label: petWindowLines.interactions.options.stretch, icon: "↟" }] as const).map(item => <button type="button" key={item.id} onClick={() => { interact(item.id); closeInteractions(); }}><span aria-hidden="true">{item.icon}</span>{item.label}</button>)}</div>
         {!ritual && <button type="button" className="ritual-entry" onClick={() => { setInteractionOpen(false); setExpanded(true); setRitual(startRestRitual()); }}>{restRitualLines.title}</button>}
-        <p className="interaction-hint">点击角色也能摸摸它，按住可以拖动。<br />互动不会暂停或重置你的计时。</p>
+        <p className="interaction-hint">{petWindowLines.interactions.hintFirst}<br />{petWindowLines.interactions.hintSecond}</p>
       </section>}
       </div>
+      <p className="sr-only" role="status" aria-live="polite" aria-atomic="true">{sleeping ? speechLines.sleeping : growthUiLines.stages[growthSnapshot.stage]}</p>
       {celebration && <CelebrationView celebration={celebration} reducedMotion={reducedMotion} onDone={() => { setCelebration(null); if (document.hasFocus()) focusPet(); }} />}
       {onboardingPrompt && <OnboardingPanel view={onboardingPrompt} onPrimary={onboardingPrimary} onSecondary={onboardingSecondary} onAccept={onboardingAccept} onDecline={onboardingDecline} onEscape={onboardingEscape} />}
       {ritual && <RestRitualPanel view={restRitualView(ritual)} reducedMotion={reducedMotion} onSkipStep={() => setRitual(current => (current ? skipRestRitualStep(current) : current))} onFinishEarly={() => setRitual(current => (current ? finishRestRitual(current, "ended") : current))} onRestart={() => setRitual(startRestRitual())} onDone={() => { setRitual(null); focusPet(); }} />}
-      {quit && <ConfirmDialog title="退出小番茄" confirmLabel="保存并退出" onCancel={() => setQuit(false)} onConfirm={() => void invoke("quit_app").catch(() => setError(true))}>先休息一下？计时进度会保存，下次回来可以继续。</ConfirmDialog>}
-      {resetConfirm && <ConfirmDialog title="结束这一轮？" cancelLabel="继续这一轮" confirmLabel="结束并重置" busy={busy} onCancel={() => setResetConfirm(false)} onConfirm={() => { void act("reset").then(ok => { if (ok) setResetConfirm(false); }); }}>这一轮不会计入已完成次数。想稍后继续，可以先取消再暂停。</ConfirmDialog>}
+      {quit && <ConfirmDialog title={petWindowLines.dialogs.quit.title} confirmLabel={petWindowLines.dialogs.quit.confirm} onCancel={() => setQuit(false)} onConfirm={() => void invoke("quit_app").catch(() => setError(true))}>{petWindowLines.dialogs.quit.body}</ConfirmDialog>}
+      {resetConfirm && <ConfirmDialog title={petWindowLines.dialogs.reset.title} cancelLabel={petWindowLines.dialogs.reset.cancel} confirmLabel={petWindowLines.dialogs.reset.confirm} busy={busy} onCancel={() => setResetConfirm(false)} onConfirm={() => { void act("reset").then(ok => { if (ok) setResetConfirm(false); }); }}>{petWindowLines.dialogs.reset.body}</ConfirmDialog>}
     </main>
   );
 }

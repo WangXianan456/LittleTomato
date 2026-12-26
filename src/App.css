@@ -415,3 +415,17 @@ button:disabled { opacity: .6; cursor: wait; }
 
 /* 点击互动与环境反应的一次性动画属于“用户期待看到”的反馈，不被 settle 暂停。 */
 .pet-window[data-render-paused="true"] .pet-stage :is(.tomato[data-reaction] *, .pet-sparkles, .pet-sparkles *) { animation-play-state: running !important; }
+
+/* 读屏可见、视觉隐藏的状态文本（打盹/成长阶段等）。 */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
