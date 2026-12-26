@@ -408,3 +408,8 @@ button:disabled { opacity: .6; cursor: wait; }
 .sleep-zzz { position: absolute; top: 2px; right: -8px; z-index: 6; color: #7a6a8c; font-size: 13px; font-weight: 700; letter-spacing: 1px; pointer-events: none; animation: sleep-float 2.4s ease-in-out infinite; text-shadow: 0 1px 0 #fff8; }
 .pet-window.reduce-motion .sleep-zzz { animation: none; }
 @keyframes sleep-float { 0%,100% { opacity: .35; transform: translateY(2px) scale(.9); } 50% { opacity: .9; transform: translateY(-4px) scale(1.05); } }
+
+/* 窗口隐藏或空闲 settle 后停掉所有 CSS 动画：看不见的呼吸与眨眼不必继续占用 CPU。 */
+.pet-window[data-render-paused="true"] *,
+.pet-window[data-render-paused="true"] *::before,
+.pet-window[data-render-paused="true"] *::after { animation-play-state: paused !important; }

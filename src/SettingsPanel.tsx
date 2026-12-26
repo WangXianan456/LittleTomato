@@ -8,8 +8,13 @@ import PetFeatures from "./PetFeatures";
 import { characters, cartoonIds } from "./characters";
 import BackupPanel from "./BackupPanel";
 import StatsPanel from "./StatsPanel";
+import GrowthPanel from "./GrowthPanel";
+import { growthView } from "./growthView";
+import { createInitialGrowthState, type GrowthState } from "./growth";
+import { normalizeGrowthState } from "./growthStore";
+import { createStateStore } from "./stateStore";
 
-const tabs = [{ id: "characters", label: "伙伴小屋", icon: "♡" }, { id: "timer", label: "专注与休息", icon: "◷" }, { id: "reminder", label: "提醒", icon: "◔" }, { id: "appearance", label: "外观与陪伴", icon: "☀" }, { id: "stats", label: "统计", icon: "▥" }, { id: "data", label: "数据", icon: "▤" }, { id: "general", label: "通用", icon: "⚙" }] as const;
+const tabs = [{ id: "characters", label: "伙伴小屋", icon: "♡" }, { id: "timer", label: "专注与休息", icon: "◷" }, { id: "reminder", label: "提醒", icon: "◔" }, { id: "appearance", label: "外观与陪伴", icon: "☀" }, { id: "stats", label: "统计", icon: "▥" }, { id: "growth", label: "成长", icon: "✿" }, { id: "data", label: "数据", icon: "▤" }, { id: "general", label: "通用", icon: "⚙" }] as const;
 type Tab = typeof tabs[number]["id"];
 export default function SettingsPanel() {
   const [draft, setDraft] = useState<SettingsDraft>(defaultSettings);
@@ -20,6 +25,7 @@ export default function SettingsPanel() {
   const [backupBusy, setBackupBusy] = useState(false);
   const [notice, setNotice] = useState("");
   const [failed, setFailed] = useState(false);
+  const [growth, setGrowth] = useState<GrowthState>(createInitialGrowthState);
   const saving = useRef(false);
   const form = useRef<HTMLFormElement>(null);
   const content = useRef<HTMLDivElement>(null);
@@ -33,6 +39,18 @@ export default function SettingsPanel() {
   }
   useEffect(() => { void load(); }, []);
   useEffect(() => { content.current?.scrollTo({ top: 0 }); }, [tab]);
+  // 成长档案只在打开“成长”页时读取：设置窗口与桌宠窗口是两个 webview，
+  // 每次切到该页都新建一个不缓存的读取器，保证看到的是最新写回的状态。
+  useEffect(() => {
+    if (tab !== "growth") return;
+    let disposed = false;
+    const reader = createStateStore<GrowthState>({
+      get: (key: string) => invoke<string | null>("state_get", { key }),
+      set: (key: string, value: string) => invoke<void>("state_set", { key, value }),
+    }, { key: "growth.state", schemaVersion: 1, normalize: normalizeGrowthState, createDefault: createInitialGrowthState });
+    void reader.load().then(value => { if (!disposed) setGrowth(value); }).catch(() => { if (!disposed) setGrowth(createInitialGrowthState()); });
+    return () => { disposed = true; };
+  }, [tab]);
   useEffect(() => {
     const close = (event: KeyboardEvent) => {
       if (event.key === "Escape" && !saving.current) void getCurrentWindow().hide();
@@ -108,6 +126,7 @@ export default function SettingsPanel() {
               <div className="settings-card theme-setting"><label htmlFor="theme"><strong>界面主题</strong><small>预览会立即更新</small></label><select id="theme" name="theme" value={draft.theme} onChange={e => update("theme", e.target.value as Settings["theme"])}><option value="system">跟随系统</option><option value="light">浅色</option><option value="dark">深色</option></select></div>
             </section>}
             {tab === "stats" && <StatsPanel />}
+            {tab === "growth" && <section aria-labelledby="growth-heading"><GrowthPanel view={growthView(growth)} /></section>}
             {tab === "data" && <BackupPanel onRestored={() => void load()} onBusyChange={setBackupBusy} />}
             {tab === "general" && <section aria-labelledby="general-heading"><div className="section-heading"><h2 id="general-heading">通用</h2><p>让小番茄融入你的日常。</p></div><div className="settings-card">{toggle("launchOnStartup", "开机启动", "登录 Windows 后自动打开小番茄")}</div><div className="privacy-card"><span aria-hidden="true">⌂</span><h3>只属于你的本地空间</h3><p>设置和专注记录保存在这台电脑。<br />无需登录，也不会上传你的记录。</p></div></section>}
           </fieldset>

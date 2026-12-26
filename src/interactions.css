@@ -22,3 +22,8 @@
 @keyframes pet-sparkle { from { opacity: 0; transform: translateY(8px) scale(.6); } 25% { opacity: 1; } to { opacity: 0; transform: translateY(-23px) scale(1.1); } }
 .reduce-motion .pet-sparkles { display: none; }.reduce-motion .tomato .face { translate: none; }
 @media (prefers-reduced-motion: reduce) { .pet-sparkles { display: none; }.pet-window .tomato .face { translate: none; transition: none; }.timer-progress span { transition: none; } }
+
+/* 互动面板里的“小休息仪式”入口：整行按钮，和三个互动按钮区分开。 */
+.ritual-entry { width: 100%; margin-top: 9px; padding: 9px 12px; border: 1px solid #e7d8c8; border-radius: 12px; background: #fff6e6; color: #7a4a3c; font-size: 12px; cursor: pointer; }
+.ritual-entry:hover { filter: brightness(1.03); }
+.pet-window[data-theme="dark"] .ritual-entry { background: #3a332c; color: #f8ead9; border-color: #655345; }
