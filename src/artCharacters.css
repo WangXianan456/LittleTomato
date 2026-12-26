@@ -1,0 +1,58 @@
+/* 新原创伙伴的整张立绘动作：挥手、伸懒腰、摸摸时整体轻摆，不做穿模。 */
+.tomato[data-character="spark"],
+.tomato[data-character="pocket"],
+.tomato[data-character="moss"],
+.tomato[data-character="star"],
+.tomato[data-character="mochi"],
+.tomato[data-character="acorn"],
+.tomato[data-character="coral"],
+.tomato[data-character="kite"],
+.tomato[data-character="moon"],
+.tomato[data-character="honey"] {
+  background: none;
+  box-shadow: none;
+}
+
+.art-character { overflow: visible; }
+
+.art-image {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 176px;
+  height: 190px;
+  object-fit: contain;
+  transform-origin: 50% 90%;
+  will-change: transform;
+}
+
+.tomato[data-reaction="wave"] .art-image { animation: art-wave .68s ease-in-out 3; }
+.tomato[data-reaction="stretch"] .art-image { animation: art-stretch 1.6s ease-in-out; }
+.tomato[data-reaction="pet"] .art-image { animation: art-pet .55s ease-in-out 3; }
+
+.pet-stage[data-lifted="true"] .art-image {
+  translate: 0 -3px;
+  filter: drop-shadow(0 6px 4px #29303b22);
+}
+
+.reduce-motion .art-image { animation: none; translate: none; filter: none; }
+@media (prefers-reduced-motion: reduce) {
+  .art-image { animation: none; translate: none; }
+}
+
+@keyframes art-wave {
+  0%, 100% { rotate: 0deg; }
+  35% { rotate: -6deg; }
+  70% { rotate: 5deg; }
+}
+
+@keyframes art-stretch {
+  0%, 100% { scale: 1; translate: 0 0; }
+  50% { scale: 1.05 1.08; translate: 0 -2px; }
+}
+
+@keyframes art-pet {
+  0%, 100% { scale: 1; }
+  40% { scale: 1.04 .97; }
+  70% { scale: .99 1.02; }
+}

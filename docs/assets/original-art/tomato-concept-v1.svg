@@ -1,0 +1,170 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024" fill="none" stroke-linecap="round" stroke-linejoin="round">
+  <title>Little Tomato — original character concept 01</title>
+  <desc>A warm, softly sculpted tomato companion with a natural lobed silhouette, detailed five-leaf calyx, expressive eyes and tiny mitten hands. Transparent background.</desc>
+  <defs>
+    <radialGradient id="body" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(347 358) rotate(48) scale(665 693)">
+      <stop offset="0" stop-color="#FFC3A1"/>
+      <stop offset=".22" stop-color="#FF927A"/>
+      <stop offset=".5" stop-color="#F56661"/>
+      <stop offset=".76" stop-color="#DC4653"/>
+      <stop offset="1" stop-color="#A92F46"/>
+    </radialGradient>
+    <linearGradient id="bodyRim" x1="277" y1="325" x2="743" y2="859" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#A84045"/>
+      <stop offset=".52" stop-color="#8D3543"/>
+      <stop offset="1" stop-color="#762C40"/>
+    </linearGradient>
+    <linearGradient id="limb" x1="0" y1="0" x2="1" y2="1">
+      <stop stop-color="#F77B6C"/>
+      <stop offset=".55" stop-color="#DE5357"/>
+      <stop offset="1" stop-color="#B6384A"/>
+    </linearGradient>
+    <linearGradient id="foot" x1="0" y1="0" x2="0" y2="1">
+      <stop stop-color="#D95359"/>
+      <stop offset="1" stop-color="#963448"/>
+    </linearGradient>
+    <linearGradient id="leafMain" x1=".15" y1=".1" x2=".85" y2=".9">
+      <stop stop-color="#C6E39A"/>
+      <stop offset=".35" stop-color="#86BC78"/>
+      <stop offset=".72" stop-color="#4C8D65"/>
+      <stop offset="1" stop-color="#2E6352"/>
+    </linearGradient>
+    <linearGradient id="leafLight" x1=".1" y1="0" x2=".9" y2="1">
+      <stop stop-color="#D7ECA6"/>
+      <stop offset=".48" stop-color="#91C77B"/>
+      <stop offset="1" stop-color="#477F5D"/>
+    </linearGradient>
+    <linearGradient id="leafDeep" x1=".2" y1=".1" x2=".8" y2="1">
+      <stop stop-color="#9DCB81"/>
+      <stop offset=".55" stop-color="#5B9667"/>
+      <stop offset="1" stop-color="#28584B"/>
+    </linearGradient>
+    <linearGradient id="eyeWhite" x1=".2" y1="0" x2=".8" y2="1">
+      <stop stop-color="#FFFDF7"/>
+      <stop offset="1" stop-color="#F5E5D8"/>
+    </linearGradient>
+    <radialGradient id="iris" cx=".32" cy=".25" r=".85">
+      <stop stop-color="#7D554C"/>
+      <stop offset=".5" stop-color="#51383B"/>
+      <stop offset="1" stop-color="#292B36"/>
+    </radialGradient>
+    <radialGradient id="blush" cx=".5" cy=".5" r=".5">
+      <stop stop-color="#C93162" stop-opacity=".52"/>
+      <stop offset="1" stop-color="#D94164" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="highlight" x1=".2" y1=".1" x2=".8" y2=".9">
+      <stop stop-color="#FFF" stop-opacity=".7"/>
+      <stop offset=".6" stop-color="#FFE6D3" stop-opacity=".22"/>
+      <stop offset="1" stop-color="#FFF" stop-opacity="0"/>
+    </linearGradient>
+    <filter id="blur18" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="18"/></filter>
+    <filter id="blur6" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="6"/></filter>
+    <clipPath id="bodyClip">
+      <path d="M512 333C454 286 384 289 331 329C269 300 194 347 155 434C101 554 132 704 235 797C316 870 431 897 514 864C605 903 729 866 805 781C901 674 919 528 862 424C820 344 741 299 674 329C620 280 554 278 512 333Z"/>
+    </clipPath>
+  </defs>
+
+  <!-- Feet and arms sit behind the fruit so they can be separated for rigging. -->
+  <g stroke="#813345" stroke-width="6">
+    <path d="M355 814C306 812 260 841 254 875C249 905 293 923 349 910C382 902 409 883 426 852L414 823Z" fill="url(#foot)"/>
+    <path d="M669 814C718 812 764 841 770 875C775 905 731 923 675 910C642 902 615 883 598 852L610 823Z" fill="url(#foot)"/>
+    <path d="M183 526C131 518 79 547 67 594C55 639 84 674 119 657C143 646 160 624 183 603L207 565Z" fill="url(#limb)"/>
+    <path d="M841 526C893 518 945 547 957 594C969 639 940 674 905 657C881 646 864 624 841 603L817 565Z" fill="url(#limb)"/>
+    <path d="M88 602C104 594 121 599 128 613M101 631C116 629 128 633 134 643M936 602C920 594 903 599 896 613M923 631C908 629 896 633 890 643" stroke-width="4" opacity=".55"/>
+  </g>
+
+  <!-- Organic, slightly asymmetrical tomato body. -->
+  <path d="M512 333C454 286 384 289 331 329C269 300 194 347 155 434C101 554 132 704 235 797C316 870 431 897 514 864C605 903 729 866 805 781C901 674 919 528 862 424C820 344 741 299 674 329C620 280 554 278 512 333Z" fill="url(#body)" stroke="url(#bodyRim)" stroke-width="7"/>
+
+  <g clip-path="url(#bodyClip)">
+    <ellipse cx="540" cy="842" rx="368" ry="128" fill="#782A45" opacity=".14" filter="url(#blur18)"/>
+    <ellipse cx="515" cy="352" rx="225" ry="63" fill="#792B42" opacity=".19" filter="url(#blur18)"/>
+    <path d="M330 331C267 459 253 652 321 801M497 326C433 452 408 650 439 845M543 327C615 461 638 654 594 852M682 330C759 469 776 646 704 799" stroke="#A52F48" stroke-width="11" opacity=".11"/>
+    <path d="M353 342C305 456 301 605 335 701M660 345C710 456 724 591 696 698" stroke="#FFB19A" stroke-width="4" opacity=".13"/>
+    <path d="M233 419C268 358 337 329 397 347C337 380 288 435 263 505C246 552 221 570 207 536C192 499 205 456 233 419Z" fill="url(#highlight)" filter="url(#blur6)"/>
+    <path d="M192 583C185 622 195 662 210 687" stroke="#FFD8C0" stroke-width="13" opacity=".2"/>
+    <ellipse cx="304" cy="401" rx="41" ry="24" transform="rotate(-33 304 401)" fill="#FFF" opacity=".17"/>
+    <g fill="#FFD0B4" opacity=".16">
+      <ellipse cx="285" cy="541" rx="5" ry="3"/><ellipse cx="315" cy="569" rx="4" ry="2.5"/>
+      <ellipse cx="245" cy="618" rx="4" ry="2.5"/><ellipse cx="348" cy="734" rx="5" ry="3"/>
+      <ellipse cx="397" cy="788" rx="4" ry="2"/><ellipse cx="725" cy="555" rx="4" ry="2.5"/>
+      <ellipse cx="771" cy="601" rx="5" ry="3"/><ellipse cx="682" cy="753" rx="4" ry="2.5"/>
+      <ellipse cx="622" cy="814" rx="5" ry="2.5"/><ellipse cx="496" cy="839" rx="4" ry="2"/>
+    </g>
+    <g stroke="#8F2E47" stroke-width="3" opacity=".09">
+      <path d="M281 720l9 3m42 61 8 2m389-64 9-3m-55 76 8-3m-224 48 7 1"/>
+    </g>
+  </g>
+
+  <!-- Five distinct calyx leaves, curved stem and fine veins. -->
+  <g stroke="#345B49" stroke-width="6">
+    <path d="M518 344C510 278 531 207 586 153" stroke="#355E49" stroke-width="27"/>
+    <path d="M522 326C523 269 543 215 583 170" stroke="#B6D992" stroke-width="7" opacity=".65"/>
+    <path d="M520 333C430 320 333 275 278 202C368 185 467 228 526 304Z" fill="url(#leafLight)"/>
+    <path d="M509 339C434 351 365 397 325 472C407 474 482 426 530 358Z" fill="url(#leafDeep)"/>
+    <path d="M521 320C490 242 504 155 555 91C598 166 590 254 544 329Z" fill="url(#leafMain)"/>
+    <path d="M540 326C603 246 699 217 790 248C740 328 648 365 552 352Z" fill="url(#leafLight)"/>
+    <path d="M548 341C633 347 708 393 748 457C670 470 596 429 538 363Z" fill="url(#leafDeep)"/>
+    <path d="M528 337C560 291 609 274 654 292C627 341 583 365 538 363Z" fill="url(#leafMain)"/>
+  </g>
+  <g stroke="#D8EBA9" stroke-width="4" opacity=".64">
+    <path d="M504 316C443 279 375 243 307 218"/>
+    <path d="M499 358C443 385 392 421 347 454"/>
+    <path d="M539 303C539 235 546 170 554 115"/>
+    <path d="M564 334C629 301 695 274 762 254"/>
+    <path d="M566 360C626 387 679 417 724 444"/>
+    <path d="M547 350C580 327 609 309 636 298"/>
+  </g>
+  <g stroke="#D8EBA9" stroke-width="2.4" opacity=".43">
+    <path d="M434 275l-9-26m-20 11-5-22m-26 6-3-17M439 389l-25-3m7 20-23 2m-4 15-18 4"/>
+    <path d="M538 230l-23-19m25-14-17-19m20-10-12-18M631 299l7-25m17 14 11-25m14 13 14-23"/>
+    <path d="M627 389l11-19m10 29 17-17m3 28 18-14M580 329l3-20m15 10 6-16"/>
+  </g>
+  <g fill="#EAF5BD" opacity=".45">
+    <ellipse cx="383" cy="245" rx="13" ry="5" transform="rotate(29 383 245)"/>
+    <ellipse cx="550" cy="155" rx="6" ry="17" transform="rotate(5 550 155)"/>
+    <ellipse cx="689" cy="272" rx="15" ry="5" transform="rotate(-21 689 272)"/>
+  </g>
+
+  <!-- Soft expressive face. -->
+  <path d="M323 458C355 434 397 432 428 450M596 450C628 431 671 434 701 459" stroke="#793844" stroke-width="10"/>
+  <path d="M338 452C365 440 391 440 414 449M610 449C635 439 662 441 685 453" stroke="#FFB09A" stroke-width="3" opacity=".34"/>
+
+  <g transform="rotate(-3 381 550)">
+    <ellipse cx="381" cy="550" rx="60" ry="74" fill="#A13B4B" opacity=".18" filter="url(#blur6)"/>
+    <ellipse cx="381" cy="544" rx="57" ry="70" fill="url(#eyeWhite)" stroke="#713844" stroke-width="5"/>
+    <ellipse cx="388" cy="552" rx="36" ry="49" fill="url(#iris)"/>
+    <ellipse cx="392" cy="567" rx="22" ry="28" fill="#252936" opacity=".44"/>
+    <ellipse cx="373" cy="524" rx="13" ry="16" fill="#FFF"/>
+    <circle cx="402" cy="544" r="7" fill="#FFF" opacity=".92"/>
+    <circle cx="379" cy="579" r="4" fill="#FFD9C8" opacity=".72"/>
+    <path d="M347 510C365 494 394 490 415 505" stroke="#FFF" stroke-width="4" opacity=".48"/>
+  </g>
+  <g transform="rotate(3 643 550)">
+    <ellipse cx="643" cy="550" rx="60" ry="74" fill="#A13B4B" opacity=".18" filter="url(#blur6)"/>
+    <ellipse cx="643" cy="544" rx="57" ry="70" fill="url(#eyeWhite)" stroke="#713844" stroke-width="5"/>
+    <ellipse cx="636" cy="552" rx="36" ry="49" fill="url(#iris)"/>
+    <ellipse cx="632" cy="567" rx="22" ry="28" fill="#252936" opacity=".44"/>
+    <ellipse cx="621" cy="524" rx="13" ry="16" fill="#FFF"/>
+    <circle cx="650" cy="544" r="7" fill="#FFF" opacity=".92"/>
+    <circle cx="628" cy="579" r="4" fill="#FFD9C8" opacity=".72"/>
+    <path d="M609 510C627 494 656 490 677 505" stroke="#FFF" stroke-width="4" opacity=".48"/>
+  </g>
+
+  <ellipse cx="287" cy="652" rx="92" ry="54" fill="url(#blush)"/>
+  <ellipse cx="737" cy="652" rx="92" ry="54" fill="url(#blush)"/>
+  <g fill="#8E394A" opacity=".42">
+    <ellipse cx="269" cy="650" rx="5" ry="4"/><ellipse cx="288" cy="659" rx="4" ry="3"/><ellipse cx="306" cy="649" rx="3.5" ry="3"/>
+    <ellipse cx="718" cy="649" rx="3.5" ry="3"/><ellipse cx="736" cy="659" rx="4" ry="3"/><ellipse cx="755" cy="650" rx="5" ry="4"/>
+  </g>
+
+  <path d="M443 648C476 674 547 675 581 645C581 713 551 756 512 758C472 758 443 716 443 648Z" fill="#663442" stroke="#713341" stroke-width="5"/>
+  <path d="M465 671C495 686 532 686 559 670" stroke="#F8E2D5" stroke-width="7" opacity=".9"/>
+  <path d="M469 729C489 704 535 702 557 728C546 747 530 757 511 758C493 757 479 747 469 729Z" fill="#F18B98"/>
+  <path d="M489 724C504 716 524 715 538 722" stroke="#FFC0BC" stroke-width="4" opacity=".7"/>
+
+  <!-- Tiny skin marks keep the surface tactile without photorealism. -->
+  <g stroke="#9E3C4A" stroke-width="3" opacity=".24">
+    <path d="M373 686l6 2m-2 9 5 1m263-14-6 2m2 9-5 1"/>
+  </g>
+</svg>
