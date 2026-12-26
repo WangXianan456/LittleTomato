@@ -55,7 +55,11 @@ pub fn set(path: &Path, key: &str, value: &str) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::fs;
+    use crate::backup;
+    use std::{
+        fs, thread,
+        time::{Duration, Instant},
+    };
 
     fn test_db() -> std::path::PathBuf {
         static NEXT_ID: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
@@ -75,6 +79,165 @@ mod tests {
 
     fn cleanup(path: &Path) {
         fs::remove_dir_all(path.parent().unwrap().parent().unwrap()).unwrap();
+    }
+
+    /// 等 `path` 进入“正在恢复”标记；超时返回 `false`，让用例给出清晰的失败。
+    fn wait_until_restoring(path: &Path) -> bool {
+        let deadline = Instant::now() + Duration::from_secs(5);
+        while Instant::now() < deadline {
+            if backup::is_restoring(path) {
+                return true;
+            }
+            thread::sleep(Duration::from_millis(1));
+        }
+        false
+    }
+
+    fn spawn_restore(
+        path: &Path,
+        name: &str,
+    ) -> thread::JoinHandle<Result<backup::RestoreOutcome, String>> {
+        let path = path.to_path_buf();
+        let name = name.to_string();
+        thread::spawn(move || backup::restore_file(&path, &name))
+    }
+
+    /// 造一个“备份里是 `restored`、当前库里是 `current`”的数据库，返回备份名。
+    fn prepared_restore(path: &Path, restored: &str, current: &str) -> String {
+        set(path, "growth.today", restored).unwrap();
+        let backup_path = backup::create(path, "manual", "restore marker").unwrap();
+        let name = backup_path
+            .file_name()
+            .and_then(|name| name.to_str())
+            .unwrap()
+            .to_string();
+        set(path, "growth.today", current).unwrap();
+        assert_eq!(get(path, "growth.today").unwrap().as_deref(), Some(current));
+        name
+    }
+
+    #[test]
+    fn set_is_silently_dropped_and_only_ok_while_the_database_is_restoring() {
+        let path = test_db();
+        let restored = r#"{"round":1,"note":"备份里的值"}"#;
+        let current = r#"{"round":2,"note":"恢复前的值"}"#;
+        let dropped = r#"{"round":3,"note":"恢复期间被丢弃的值"}"#;
+        let name = prepared_restore(&path, restored, current);
+
+        // 抓住数据库写锁，让换库停在“正在恢复”的窗口里，避免用例靠时序碰运气。
+        let lock = database::open(&path).unwrap();
+        lock.execute_batch("BEGIN IMMEDIATE").unwrap();
+        let handle = spawn_restore(&path, &name);
+
+        assert!(wait_until_restoring(&path), "5 秒内没有进入恢复状态");
+        // 恢复期间写入应当是静默成功（丢弃是设计），库里仍是恢复前的值。
+        set(&path, "growth.today", dropped).expect("恢复期间的写入应返回 Ok");
+        set(&path, "growth.droppedDuringRestore", dropped).expect("新键同样应静默成功");
+        assert_eq!(
+            get(&path, "growth.today").unwrap().as_deref(),
+            Some(current),
+            "恢复期间 set 不应落库"
+        );
+        assert!(
+            get(&path, "growth.droppedDuringRestore").unwrap().is_none(),
+            "恢复期间 set 不应创建新键"
+        );
+        assert!(
+            backup::is_restoring(&path),
+            "恢复标记在断言期间提前消失，这次断言可能已经落到换库之后"
+        );
+
+        // 放开写锁，恢复继续并成功完成。
+        lock.execute_batch("ROLLBACK").unwrap();
+        drop(lock);
+        handle.join().unwrap().unwrap();
+        assert!(!backup::is_restoring(&path));
+        // 备份里的值回来了，证明换库确实发生；期间那次写入从未落库。
+        assert_eq!(
+            get(&path, "growth.today").unwrap().as_deref(),
+            Some(restored)
+        );
+        assert!(get(&path, "growth.droppedDuringRestore").unwrap().is_none());
+        cleanup(&path);
+    }
+
+    #[test]
+    fn writes_are_persisted_again_after_the_restore_has_ended() {
+        let path = test_db();
+        let restored = r#"{"round":1,"note":"备份里的值"}"#;
+        let current = r#"{"round":2,"note":"恢复前的值"}"#;
+        let name = prepared_restore(&path, restored, current);
+
+        let outcome = backup::restore_file(&path, &name).unwrap();
+        assert_eq!(outcome.restored_file, name);
+        assert_eq!(outcome.schema_version, database::schema_version());
+        assert!(!backup::is_restoring(&path), "恢复结束后标记应被清除");
+        assert_eq!(
+            get(&path, "growth.today").unwrap().as_deref(),
+            Some(restored)
+        );
+
+        let after_restore = r#"{"round":4,"note":"恢复结束后写入"}"#;
+        set(&path, "growth.today", after_restore).expect("恢复结束后写入应成功");
+        assert_eq!(
+            get(&path, "growth.today").unwrap().as_deref(),
+            Some(after_restore)
+        );
+        cleanup(&path);
+    }
+
+    #[test]
+    fn a_restore_of_one_database_does_not_drop_writes_to_another() {
+        let restoring_path = test_db();
+        let other_path = test_db();
+        let restored = r#"{"round":1}"#;
+        let current = r#"{"round":2}"#;
+        let name = prepared_restore(&restoring_path, restored, current);
+        let other_value = r#"{"round":"other-before"}"#;
+        set(&other_path, "growth.today", other_value).unwrap();
+
+        let lock = database::open(&restoring_path).unwrap();
+        lock.execute_batch("BEGIN IMMEDIATE").unwrap();
+        let handle = spawn_restore(&restoring_path, &name);
+        assert!(
+            wait_until_restoring(&restoring_path),
+            "5 秒内没有进入恢复状态"
+        );
+
+        // 标记按路径记录：另一个库既不受恢复影响，也不会被误判为正在恢复。
+        assert!(!backup::is_restoring(&other_path));
+        let other_during = r#"{"round":"other-during"}"#;
+        set(&other_path, "growth.today", other_during).expect("无关路径的写入不应被丢弃");
+        set(&other_path, "growth.otherNewKey", other_during).expect("无关路径的新键应正常写入");
+        assert_eq!(
+            get(&other_path, "growth.today").unwrap().as_deref(),
+            Some(other_during)
+        );
+        assert_eq!(
+            get(&other_path, "growth.otherNewKey").unwrap().as_deref(),
+            Some(other_during)
+        );
+        // 同一时刻，被恢复的那个库仍按设计丢弃写入，证明差别来自路径标记。
+        set(&restoring_path, "growth.today", r#"{"round":3}"#).unwrap();
+        assert_eq!(
+            get(&restoring_path, "growth.today").unwrap().as_deref(),
+            Some(current)
+        );
+
+        lock.execute_batch("ROLLBACK").unwrap();
+        drop(lock);
+        handle.join().unwrap().unwrap();
+        assert!(!backup::is_restoring(&restoring_path));
+        assert_eq!(
+            get(&restoring_path, "growth.today").unwrap().as_deref(),
+            Some(restored)
+        );
+        assert_eq!(
+            get(&other_path, "growth.today").unwrap().as_deref(),
+            Some(other_during)
+        );
+        cleanup(&restoring_path);
+        cleanup(&other_path);
     }
 
     #[test]

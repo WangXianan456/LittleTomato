@@ -1,0 +1,119 @@
+/* 角色心情氛围（Wave E）：按 petMood / presence.sleeping / 拖起状态，给整张立绘加一层极轻量的
+   静态色调；纯 CSS，不加任何动画、不写布局属性，本文件只新增选择器，不改既有 CSS 文件。
+
+   作用面：.art-image 只存在于 RasterCharacter（10 位整张立绘的原创伙伴）。分层纸偶
+   (.pet-features) 与 stock 立绘（.stock-rig 的 img 层）都不产生这个节点，所以下面这些规则
+   天然只作用于立绘类角色；纸偶的心情表达继续由 interactions.css 的眼型与反应动作承担，
+   这里不再叠加，避免和既有眨眼 / 呼吸动画抢同一层像素。
+
+   ── 滤镜叠加口径（filter 是“合并”不是“相加”，多层按乘法生效）： ──
+   · 既有祖先层（只读，不改）：
+       characterAura.css     .pet-stage:hover .pet-depth   → brightness(1.045) saturate(1.03)
+       App.css               [data-sleeping] .pet-depth    → saturate(.82)（只降饱和，不压亮度）
+       cartoonCharacters.css .reference-character           → 只有 drop-shadow，不改颜色
+   · 本层（.art-image）：
+       focus     saturate(1.04) contrast(1.02) brightness(1.01)
+                 叠加悬停后 = 饱和度 1.04×1.03=1.0712，亮度 1.01×1.045=1.0557（仍在 ±8% 内）
+       rest      saturate(.94)；叠加悬停 = .94×1.03=.9682，方向仍是“更柔和”
+       celebrate brightness(1.03) sepia(.06) saturate(1.05)：只做轻微提亮 + 很薄的暖色，
+                 没有闪烁、没有白色覆盖层（“不做闪白”）
+       sleeping  saturate(.92) brightness(.99)
+                 叠加既有 .pet-depth 的 saturate(.82) 之后 = 饱和度 .82×.92=.7544（≈ -25%），
+                 亮度只有本层的 .99（既有层不参与压暗），所以不会“两层都变暗”；
+                 本层亮度特意定在 ≥.99：再低就会在深色主题的立绘上糊成一片。
+       lifted    brightness(1.02) + 保留既有落地投影。
+                 filter 只有一个属性位，无法“追加”，因此这里必须把 artCharacters.css 里的
+                 drop-shadow(0 6px 4px #29303b22) 一起写回，否则拖起时投影会消失；
+                 tests/characterMood.test.mjs 会同时校验两边，避免日后只改一边留下回归。
+   · 不写 filter 过渡：.art-image 的 transition 由 characterAura.css 统一管理
+     （rotate / scale / translate），再声明一条会整条覆盖它；本层幅度都在 1~4%，瞬切不可感知。
+   · 降低动态：按约定不只是“关动画”，滤镜也要回退 normal —— .reduce-motion 与
+     prefers-reduced-motion 两条路径都归零，并且放在文件末尾压过上面所有本层规则。 */
+
+/* ── 心情：专注 ───────────────────────────────────────────────────────────
+   轻微暖调 + 对比提升；只提亮 1%，不改变任何尺寸。 */
+.pet-window .tomato[data-mood="focus"] .art-image {
+  filter: saturate(1.04) contrast(1.02) brightness(1.01);
+}
+
+/* ── 心情：休息 ───────────────────────────────────────────────────────────
+   只降饱和，不压亮度：休息是“放松”，不是“变暗”。 */
+.pet-window .tomato[data-mood="rest"] .art-image {
+  filter: saturate(0.94);
+}
+
+/* ── 心情：完成庆祝 ───────────────────────────────────────────────────────
+   提亮 3% + 6% 暖色（sepia 只擦一层薄暖调），再做 5% 饱和度回补；
+   sepia 与 brightness 都在静态滤镜里，不会闪白。 */
+.pet-window .tomato[data-mood="celebrate"] .art-image {
+  filter: brightness(1.03) sepia(0.06) saturate(1.05);
+}
+
+/* ── 打盹：降饱和 + 轻微变暗 ──────────────────────────────────────────────
+   与 .pet-depth 的 saturate(.82) 相乘后 ≈ .754；亮度只降 1%，叠加后不会过暗。 */
+.pet-window[data-sleeping="true"] .tomato .art-image {
+  filter: saturate(0.92) brightness(0.99);
+}
+
+/* ── 拖起：略提亮，并保留既有投影 ────────────────────────────────────────
+   这条排在打盹之后、同为 0,5,0 级：被拖起时以“醒着的亮”优先。 */
+.pet-window .pet-stage[data-lifted="true"] .tomato .art-image {
+  filter: brightness(1.02) drop-shadow(0 6px 4px #29303b22);
+}
+
+/* ── 降低动态：滤镜回退 normal ────────────────────────────────────────────
+   .reduce-motion 挂在 .pet-window 上，两条选择器分别压过 0,4,0 的心情规则与
+   0,5,0 的拖起规则。 */
+.pet-window.reduce-motion .tomato .art-image,
+.pet-window.reduce-motion .pet-stage[data-lifted="true"] .tomato .art-image {
+  filter: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pet-window .tomato .art-image,
+  .pet-window .tomato[data-mood="focus"] .art-image,
+  .pet-window .tomato[data-mood="rest"] .art-image,
+  .pet-window .tomato[data-mood="celebrate"] .art-image,
+  .pet-window[data-sleeping="true"] .tomato .art-image,
+  .pet-window .pet-stage[data-lifted="true"] .tomato .art-image {
+    filter: none;
+  }
+}
+
+/* ══ 设置窗口「伙伴小屋」：角色卡用角色自己的强调色柔光 ══════════════════
+   与桌宠同一套口径：颜色只从 characterPalette 注入的 --character-glow 取，
+   没注入时回退小番茄的暖光；--character-accent 只在内核用一点点。
+   ::before 用 z-index: -1 压在 .character-art 既有渐变底之上、立绘与既有 ::after
+   接地投影之下（.character-art 自带 isolation: isolate，负层级不会漏出卡片）。
+   这是静态光，不引入动画 / 过渡，因此降低动态时也保留（它不是运动）。
+   接线：SettingsPanel.tsx 在 <span className="character-art ..."> 上 style={paletteVars(item.id)}。 */
+.character-art::before {
+  content: "";
+  position: absolute;
+  inset: 10% 9% 20%;
+  z-index: -1;
+  pointer-events: none;
+  background: radial-gradient(
+    ellipse at 50% 58%,
+    var(--character-glow, rgba(255, 170, 120, 0.26)) 0%,
+    rgba(0, 0, 0, 0) 72%
+  );
+}
+
+/* 支持 color-mix 时再叠一层更薄的角色强调色内核，和桌宠聚焦光晕同一套写法；
+   老内核不支持时保留上面那层纯 --character-glow 的兜底。 */
+@supports (color: color-mix(in srgb, red 30%, transparent)) {
+  .character-art::before {
+    background:
+      radial-gradient(
+        ellipse at 50% 58%,
+        color-mix(in srgb, var(--character-accent, #e8963c) 12%, transparent) 0%,
+        rgba(0, 0, 0, 0) 50%
+      ),
+      radial-gradient(
+        ellipse at 50% 58%,
+        var(--character-glow, rgba(255, 170, 120, 0.26)) 0%,
+        rgba(0, 0, 0, 0) 72%
+      );
+  }
+}

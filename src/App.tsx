@@ -14,6 +14,7 @@ import "./interactions.css";
 import { usePetPhysics } from "./usePetPhysics";
 import "./petPhysics.css";
 import "./characterAura.css";
+import "./characterMood.css";
 import { reminderActions, reminderMessage, snoozeOptions, snoozeSummary, type ReminderActionId, type ReminderSnapshot } from "./reminder";
 import { characterLines, speechLines } from "./lines.ts";
 import { playReminderChime } from "./sound.ts";
@@ -40,6 +41,7 @@ import { assessCompanion } from "./companionWiring";
 import { ambientBubble, ambientCandidate, rememberReaction } from "./ambientWiring";
 import { planAppRender } from "./renderPlan";
 import { effectiveReducedMotion } from "./reducedMotion";
+import { pollDelay } from "./polling";
 import { restRitualLines } from "./lines.ts";
 import { growthView } from "./growthView";
 import CelebrationView from "./Celebration";
@@ -117,6 +119,8 @@ function App() {
   const ritualRef = useRef<RestRitualState | null>(null);
   useEffect(() => { ritualRef.current = ritual; }, [ritual]);
   const [renderPaused, setRenderPaused] = useState(false);
+  const renderPausedRef = useRef(false);
+  const presenceRef = useRef<Presence | null>(null);
   const lastActivity = useRef(performance.now());
   const interacting = useRef(false);
   const [storesReady, setStoresReady] = useState(false);
@@ -126,6 +130,12 @@ function App() {
   const onboardingDismissedRef = useRef(false);
   const promptKeyRef = useRef("");
   const growthSnapshot = growthView(growth);
+
+  /** 轮询节奏依赖最新的 render/settle 状态，state 在空依赖 effect 里是陈旧闭包，所以同步维护 ref。 */
+  function applyRenderPaused(value: boolean) {
+    renderPausedRef.current = value;
+    setRenderPaused(value);
+  }
   useEffect(() => { setMessage(characterLines[character.id]?.greeting ?? characterLines.tomato.greeting); setReaction(null); }, [character]);
   useEffect(() => () => window.clearTimeout(reactionTimer.current), []);
   // A new or resolved reminder closes the panels sitting behind it.
@@ -238,8 +248,27 @@ function App() {
   useEffect(() => {
     let disposed = false;
     let polling = false;
+    let timerId: number | null = null;
+    // 单条自续的 setTimeout 链：正常 1 秒，失焦 1.5 秒，idle settle 后 3 秒，
+    // 窗口隐藏 5 秒，动作进行中 0.5 秒。永不同时存在两条链，disposed 处处受检。
+    const cancelPending = () => {
+      if (timerId !== null) { window.clearTimeout(timerId); timerId = null; }
+    };
+    const scheduleNext = () => {
+      if (disposed) return;
+      cancelPending();
+      const plan = pollDelay({
+        hidden: Boolean(presenceRef.current?.fullscreen || presenceRef.current?.autoHidden) || document.visibilityState === "hidden",
+        settled: renderPausedRef.current,
+        busy: acting.current || polling,
+        focused: document.hasFocus(),
+      });
+      timerId = window.setTimeout(() => { timerId = null; void refresh(); }, plan.delayMs);
+    };
     const refresh = async () => {
-      if (polling || acting.current) return;
+      cancelPending();
+      if (disposed || polling) return;
+      if (acting.current) { scheduleNext(); return; }
       polling = true;
       const startedAtRevision = revision.current;
       try {
@@ -252,14 +281,17 @@ function App() {
         ]);
         if (!disposed && !acting.current && startedAtRevision === revision.current) {
           setTimer(snapshot); setCount(runtime.completedSessions); setReminder(pending); setPresence(currentPresence); setError(false);
+          presenceRef.current = currentPresence;
           updateRenderPlan(snapshot, currentPresence);
           updateAmbient(snapshot, pending, currentPresence);
         }
       } catch { if (!disposed) setError(true); }
-      finally { polling = false; }
+      finally { polling = false; if (!disposed) scheduleNext(); }
     };
     void refresh();
-    const interval = window.setInterval(() => void refresh(), 1000);
+    const wake = () => { cancelPending(); void refresh(); };
+    document.addEventListener("visibilitychange", wake);
+    window.addEventListener("focus", wake);
     const listeners = [
       listen("quit-requested", () => { setInteractionOpen(false); setResetConfirm(false); setQuit(true); }),
       listen("app-error", () => setError(true)),
@@ -273,9 +305,15 @@ function App() {
         if (settingsRef.current.reminderSound) playReminderChime();
       }),
       listen<ReminderSnapshot | null>("reminder-changed", event => setReminder(event.payload)),
-      listen<Presence>("presence-changed", event => setPresence(event.payload)),
+      listen<Presence>("presence-changed", event => { presenceRef.current = event.payload; setPresence(event.payload); }),
     ];
-    return () => { disposed = true; window.clearInterval(interval); void Promise.all(listeners).then(items => items.forEach(unlisten => unlisten())); };
+    return () => {
+      disposed = true;
+      cancelPending();
+      document.removeEventListener("visibilitychange", wake);
+      window.removeEventListener("focus", wake);
+      void Promise.all(listeners).then(items => items.forEach(unlisten => unlisten()));
+    };
   }, []);
 
   // 完成一轮专注/休息后记入成长档案；历史行 id 保证重启后不重复计数。
@@ -336,7 +374,7 @@ function App() {
     const previous = previousRitualStatus.current;
     previousRitualStatus.current = status;
     if (previous === "running" && status === "completed") {
-      setRenderPaused(false);
+      applyRenderPaused(false);
       setMessage(restRitualLines.completedMessage);
       setReaction("wave");
       window.clearTimeout(reactionTimer.current);
@@ -367,7 +405,7 @@ function App() {
       lastActivityMs: lastActivity.current,
     });
     // 隐藏或空闲 settle 之后把 CSS 动画一起停掉，避免看不见的呼吸/眨眼继续占 CPU。
-    setRenderPaused(!plan.shouldAnimate);
+    applyRenderPaused(!plan.shouldAnimate);
   }
 
   function updateAmbient(snapshot: Snapshot, pending: ReminderSnapshot | null, currentPresence: Presence | null) {
@@ -397,7 +435,7 @@ function App() {
     const bubble = ambientBubble(reaction);
     if (bubble) {
       // 反应动画是一次性的；若窗口正处在 idle settle，先恢复绘制再播放。
-      setRenderPaused(false);
+      applyRenderPaused(false);
       window.clearTimeout(reactionTimer.current);
       setMessage(bubble);
       setReaction("wave");
@@ -495,7 +533,7 @@ function App() {
 
   function interact(kind: Interaction) {
     if (performance.now() < reactionCooldown.current) return;
-    setRenderPaused(false);
+    applyRenderPaused(false);
     reactionCooldown.current = performance.now() + 500;
     window.clearTimeout(reactionTimer.current);
     setReaction(kind);
@@ -540,9 +578,9 @@ function App() {
 
   return (
     <main ref={root} className={`pet-window ${expanded ? "is-expanded" : "is-compact"} ${reducedMotion ? "reduce-motion" : ""}`} data-theme={theme} data-sleeping={sleeping ? "true" : "false"} data-render-paused={renderPaused ? "true" : "false"} style={{ "--pet-scale": settings.petSize / 160 } as React.CSSProperties}
-      onPointerDownCapture={() => { lastActivity.current = performance.now(); interacting.current = true; setRenderPaused(false); }}
-      onPointerMove={() => { lastActivity.current = performance.now(); setRenderPaused(false); }}
-      onPointerUpCapture={() => { lastActivity.current = performance.now(); interacting.current = false; setRenderPaused(false); }}
+      onPointerDownCapture={() => { lastActivity.current = performance.now(); interacting.current = true; applyRenderPaused(false); }}
+      onPointerMove={() => { lastActivity.current = performance.now(); applyRenderPaused(false); }}
+      onPointerUpCapture={() => { lastActivity.current = performance.now(); interacting.current = false; applyRenderPaused(false); }}
       onKeyDown={event => { if (event.key === "Escape" && !quit && !resetConfirm && !interactionOpen && !snoozeOpen && !ritual && !onboardingPrompt) { event.preventDefault(); collapse(); } }}>
       <div style={{ display: "contents" }} inert={quit || resetConfirm || Boolean(ritual) || Boolean(onboardingPrompt)}>
       <section data-hit="22" className="speech-bubble" aria-live={expanded ? "polite" : "off"} aria-hidden={!expanded} inert={!expanded}
