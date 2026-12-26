@@ -206,8 +206,9 @@ git rev-list -1 v1.5.0 / v1.5.1、git ls-remote --tags origin、git branch -vv
 本文前文对 1.5.1（`4c284dd`）快照有效。之后又交付 **1.5.2**：
 
 - **新增「角色包」页**：设置里新增分类，导入 JSON manifest 后调用既有校验器，列出通过/失败、逐条问题与许可，清单保存在 `ui.characterPacks`（最多 20 条，可移除）；明确标注“只做格式校验，暂不支持切换角色”。发布记录见 [1.5.2](2026-12-27-release-1.5.2.md)。
-- **最新数字**：`npm test` **452/452**、文案 **609** 条、`cargo test` 70 项（无 Rust 改动）、`check:gates` 通过、`tauri build --debug` 通过；分支 HEAD 含 1.5.2。
+- **最新数字**：`npm test` **453/453**、文案 **609** 条、`cargo test` 70 项（无 Rust 改动）、`check:gates` 通过、`tauri build --debug` 通过；分支 HEAD 含 1.5.2。
 - **release 构建首次产出**：`npm run tauri build -- --no-bundle` 成功（`D:\Coding\Build\Cargo\release\little-tomato.exe`，12.9 MB）；release 空闲实测启动到窗口 1366 ms、可见待机 0.05% 单核、settle 后 0.00%、工作集 81.2 MB（证据 `idle-20261227-042302.json`）；release 构建上的隔离目录端到端同样通过（成长 25 / 精力 55、重启不变）。
 - **发布状态**：`v1.5.2` 标签与 `night/2026-12-27` 一并推送；`v1.5.0` / `v1.5.1` 标签保持各自提交；远程 `main` 仍未推送，等待验收。
 - **§8 出入清单已处理**：README 的测试数与文案基线、1.5.0 记录的“时点/修复前”两组数字、可见待机 `0.10–0.31%` 区间、1.5.1 记录的 v3 探针时点说明，均已在 1.5.2 的文档校正中修正。
 - **早晨验收多一项**：设置 →「角色包」，用 `docs/2026-12-25-character-pack-format.md` 的最小 manifest 与一份坏 JSON 各试一次（应分别显示“通过”“失败 + 问题列表”），再移除一条确认清单可持久化。
+- **1.5.2 视觉探针**：`.tmp/night-visual/v4/` 有 14 张截图 + 6 份 JSON，覆盖关于卡、角色包空态/清单/恢复条、9 tab 导航与 420 窄窗，探针无溢出/错误；恢复条缺内边距的问题已修。

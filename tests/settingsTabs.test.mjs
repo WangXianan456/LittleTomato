@@ -17,7 +17,7 @@ const PACKAGE_PATH = new URL("../package.json", import.meta.url);
 const source = readFileSync(PANEL_PATH, "utf8").replace(/\r\n/g, "\n");
 const css = readFileSync(CSS_PATH, "utf8");
 
-/** The `tabs` table stays the one source of the eight existing labels. */
+/** The `tabs` table stays the one source of the nine existing labels. */
 function tabsDeclaration(text) {
   const match = text.match(/const tabs = \[(.+?)\] as const;/s);
   assert.ok(match, "SettingsPanel.tsx must keep the `tabs` declaration");

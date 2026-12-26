@@ -40,8 +40,8 @@ const MAX_ISSUE_MESSAGE_LENGTH = 4000;
 /** 单条记录最多保留的问题条数与单条问题正文写入上限（写入时就夹取，读回时也容忍）。 */
 export const PACK_ISSUE_LIMIT = 40;
 export const PACK_ISSUE_MESSAGE_LIMIT = 800;
-/** 清单信封的序列化字节上限；Rust 侧 `state_set` 的硬上限是 256 KiB，这里留出余量。 */
-export const PACK_LIST_MAX_BYTES = 200_000;
+/** 清单信封的 **UTF-8 字节**上限：Rust 侧 `state_set` 的硬上限是 256 KiB，这里按 200 KiB 留出余量。 */
+export const PACK_LIST_MAX_BYTES = 204_800;
 
 /** 新建空清单；每次调用都返回独立对象，可直接作为 store 的默认值。 */
 export function emptyPackList(): PackList {
@@ -170,7 +170,9 @@ export function fitPackList(list: PackList, maxBytes: number = PACK_LIST_MAX_BYT
   let entries: PackEntry[] = list.entries.map(entry => ({ ...entry, issues: entry.issues.map(issue => ({ ...issue })) }));
   let evicted = 0;
   let truncated = 0;
-  const size = () => JSON.stringify({ schemaVersion: 1, value: { schemaVersion: 1, entries } }).length;
+  // `state_set` 卡的是 UTF-8 字节，不是 UTF-16 码元：中文问题正文按 length 算会低估 2–3 倍。
+  const encoder = new TextEncoder();
+  const size = () => encoder.encode(JSON.stringify({ schemaVersion: 1, value: { schemaVersion: 1, entries } })).length;
   while (size() > limit) {
     if (entries.length > 1) {
       entries = entries.slice(0, -1); // 已按时间倒序：末尾是最旧的

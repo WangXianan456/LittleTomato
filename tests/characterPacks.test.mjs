@@ -169,12 +169,12 @@ test("SettingsPanel 用 stateStore + normalizePackList 读写 ui.characterPacks"
 test("SettingsPanel 的导入流程是：校验器 → addPackEntry → store.save", () => {
   assert.ok(settings.includes('import { parseCharacterPack, type ValidationIssue } from "./characterPack";'), "必须使用只读校验器 parseCharacterPack");
   assert.ok(settings.includes("const result = parseCharacterPack(text, { reservedIds: reservedPackIds });"), "导入必须把文本交给校验器");
-  assert.ok(settings.includes("const imported = packEntryFromImport(text, Date.now());"), "校验后必须生成清单记录");
+  assert.ok(settings.includes("const imported = packEntryFromImport(text, Math.max(Date.now(), newest + 1));"), "校验后必须生成清单记录");
   assert.ok(settings.includes("const merged = addPackEntry(current, imported.entry);"), "校验后必须 addPackEntry");
   assert.ok(settings.includes("const fitted = fitPackList(merged);"), "写入前必须压缩到可写体积");
   assert.ok(settings.includes("await store.save(fitted.list);"), "记录必须写回 store");
   assert.ok(settings.includes("setPacks(fitted.list);"), "成功写入后必须更新受控 list");
-  assert.ok(settings.includes("packEntryFromImport(text, Date.now())"), "校验时间由调用方传入");
+  assert.ok(settings.includes("packEntryFromImport(text, Math.max(Date.now(), newest + 1))"), "校验时间由调用方传入，并在时钟回拨时钳到现有最新值之后");
   // 校验失败也要如实记录：问题码与校验器消息都进清单。
   assert.ok(settings.includes("clampIssues(errors.map(issue => ({ code: issue.code, message:"), "失败时保留校验器问题并在写入前夹取");
   assert.ok(settings.includes("result.errors"), "失败分支必须使用校验器返回的 errors");
@@ -210,7 +210,7 @@ test("角色包页没有新增依赖", () => {
 test("新增文案已登记进 validateContent，且没有未登记的切换角色承诺", () => {
   const { issues, checked } = validateContent();
   assert.deepEqual(issues, []);
-  assert.ok(checked >= 600, `packUiLines 应登记进 validateContent，当前只检查了 ${checked} 条`);
+  assert.ok(checked >= 609, `packUiLines 应登记进 validateContent，当前只检查了 ${checked} 条`);
   assert.ok(packUiLines.importUnnamed.length > 0);
   assert.ok(packUiLines.importUnknown.length > 0);
   // 页面上出现的“切换角色”只允许是 disclaimer 里的否定说明。

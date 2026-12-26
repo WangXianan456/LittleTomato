@@ -227,6 +227,21 @@ test("fitPackList keeps the serialized envelope under the byte budget and readab
   assert.ok(normalizePackList(JSON.parse(JSON.stringify(fitted.list))) !== null, "the fitted list must round-trip");
 });
 
+test("fitPackList budgets UTF-8 bytes, not UTF-16 code units", () => {
+  assert.equal(PACK_LIST_MAX_BYTES, 204_800, "the budget is 200 KiB in bytes");
+  const cjk = "中".repeat(PACK_ISSUE_MESSAGE_LIMIT);
+  const entries = Array.from({ length: PACK_LIST_LIMIT }, (_, index) => invalidEntry({
+    id: `cjk-${index}`,
+    checkedAtMs: 100 - index,
+    issues: Array.from({ length: PACK_ISSUE_LIMIT }, () => ({ code: "REQUIRED", message: cjk })),
+  }));
+  const big = list(entries);
+  const fitted = fitPackList(big);
+  const bytes = new TextEncoder().encode(JSON.stringify({ schemaVersion: 1, value: fitted.list })).length;
+  assert.ok(bytes <= PACK_LIST_MAX_BYTES, `fitted list must fit in bytes (got ${bytes})`);
+  assert.ok(normalizePackList(JSON.parse(JSON.stringify(fitted.list))) !== null, "the fitted list must still round-trip");
+});
+
 test("normalizePackList tolerates old records with too many issues or long messages", () => {
   const noisy = invalidEntry({
     id: "legacy",

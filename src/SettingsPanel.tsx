@@ -170,7 +170,9 @@ export default function SettingsPanel() {
     let current: PackList;
     try { current = await store.load(); }
     catch { setPackStoreIssue(true); return { ok: false, message: packUiLines.importFailed }; }
-    const imported = packEntryFromImport(text, Date.now());
+    // 时钟回拨时也不能让新条目拿到比现有记录更旧的时间戳（否则会被当成“最旧”淘汰）。
+    const newest = current.entries.reduce((max, entry) => Math.max(max, entry.checkedAtMs), 0);
+    const imported = packEntryFromImport(text, Math.max(Date.now(), newest + 1));
     const merged = addPackEntry(current, imported.entry);
     // 写入前先把清单压到 state_set 能接受的体积，避免“写得进去、读不回来”。
     const fitted = fitPackList(merged);
@@ -194,7 +196,7 @@ export default function SettingsPanel() {
     const next = removePackEntry(current, id);
     setPacks(next);
     // onRemove 是同步签名：保存失败就回滚界面并在页脚说明，避免静默丢记录。
-    void store.save(next).catch(() => {
+    void store.save(next).then(() => setPackStoreIssue(false)).catch(() => {
       setFailed(true);
       setPackStoreIssue(true);
       setNotice(packUiLines.importFailed);
