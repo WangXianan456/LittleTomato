@@ -6,6 +6,7 @@
 
 - 桌宠窗口的全部可见文案与 aria 文本迁入 `lines.ts` 的 `petWindowLines`（45 项登记、6 个模板），`App.tsx` 不再出现中文字面量；新增 `tests/appCopy.test.mjs` 锁定“逐字一致 + 不得写死文案”，文案基线 556 → **567**。
 - 庆祝浮层的 `role="status"` 只包标题与正文，关闭按钮移出 live region（新增断言防止回退）；设置页导航补 `role="tablist"/tab/tabpanel` 与 `aria-selected`（保留既有 `aria-current` 样式）；桌宠窗口补 `aria-controls`（互动面板仅在展开时引用）与“打盹/成长阶段”离屏播报（仅语音气泡不可见时播报，避免重复）。
+- 设置页导航补齐完整的 tabs 键盘模型：每个 tab 有稳定 id、`aria-controls`/`aria-labelledby`、roving `tabIndex`，支持 ←/→/↑/↓ 循环、Home/End，切换后焦点跟随；鼠标行为与视觉不变。
 - 新增 `src/AboutCard.tsx`：设置“通用”页显示本地版本号与纯文本发布地址，不联网、不打开浏览器、无交互控件；版本读取失败/超时回退为“—”。
 
 ### 视觉与体验修复
@@ -15,7 +16,8 @@
 ### 验证与工具
 
 - 新增 `scripts/soak-idle.ps1` 与 `npm run measure:soak`：按分钟采样 CPU/内存的 45 分钟空闲浸泡，用于验证长时间空闲不增长。
-- 本轮回归：`npm test` 406/406、文案 567、`cargo test` 70 项、`npm run check:gates` 通过、`tauri build --debug` 通过。
+- 新增 `tests/render.test.mjs`：用 `react-dom/server` 对成长面板、休息仪式（running/completed/ended）、引导（三步与三类询问）、庆祝、成长摘要、关于卡做多状态渲染回归（10 个用例，无 DOM 依赖），锁住语义、aria 与文案不会漂移。
+- 本轮回归：`npm test` **424/424**、文案 567、`cargo test` 70 项、`npm run check:gates` 通过、`tauri build --debug` 通过。
 
 ## 1.5.0 — 2026-12-27
 
