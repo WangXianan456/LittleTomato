@@ -643,8 +643,8 @@ function App() {
         {!ritual && <button type="button" className="ritual-entry" onClick={() => { setInteractionOpen(false); setExpanded(true); setRitual(startRestRitual()); }}>{restRitualLines.title}</button>}
         <p className="interaction-hint">{petWindowLines.interactions.hintFirst}<br />{petWindowLines.interactions.hintSecond}</p>
       </section>}
-      </div>
       {!expanded && !celebration && !onboardingPrompt && !ritual && <p className="sr-only" role="status" aria-live="polite" aria-atomic="true">{sleeping ? speechLines.sleeping : growthUiLines.stages[growthSnapshot.stage]}</p>}
+      </div>
       {celebration && <CelebrationView celebration={celebration} reducedMotion={reducedMotion} onDone={() => { setCelebration(null); if (document.hasFocus()) focusPet(); }} />}
       {onboardingPrompt && <OnboardingPanel view={onboardingPrompt} onPrimary={onboardingPrimary} onSecondary={onboardingSecondary} onAccept={onboardingAccept} onDecline={onboardingDecline} onEscape={onboardingEscape} />}
       {ritual && <RestRitualPanel view={restRitualView(ritual)} reducedMotion={reducedMotion} onSkipStep={() => setRitual(current => (current ? skipRestRitualStep(current) : current))} onFinishEarly={() => setRitual(current => (current ? finishRestRitual(current, "ended") : current))} onRestart={() => setRitual(startRestRitual())} onDone={() => { setRitual(null); focusPet(); }} />}

@@ -56,7 +56,8 @@
 
 .rest-ritual-panel.is-completed { border-left-color: #72a88c; }
 .rest-ritual-panel.is-ended { border-left-color: #a89a8c; }
-.pet-window[data-theme="dark"] .rest-ritual-panel.is-completed { border-left-color: #72a88c; }
+.pet-window[data-theme="dark"] .rest-ritual-panel.is-completed,
+[data-theme="dark"] .rest-ritual-panel.is-completed { border-left-color: #93c7a8; }
 .pet-window[data-theme="dark"] .rest-ritual-panel.is-ended { border-left-color: #8b7d6f; }
 
 .rest-ritual-head h2.rest-ritual-title { margin: 0 0 4px; font-size: 14px; letter-spacing: -.2px; }
@@ -96,7 +97,7 @@
 
 /* Reduced motion keeps only an opacity change and switches the rest directly. */
 .rest-ritual-panel.is-reduced-motion { animation: none; }
-.rest-ritual-panel.is-reduced-motion .rest-ritual-step-body { animation: rest-ritual-fade 160ms ease; }
+.rest-ritual-panel.is-reduced-motion .rest-ritual-step-body { animation: rest-ritual-fade 160ms ease !important; }
 .rest-ritual-panel.is-reduced-motion .rest-ritual-progress-fill { transition: none; }
 .rest-ritual-panel.is-reduced-motion .rest-ritual-actions button { transition: none; }
 .rest-ritual-panel.is-reduced-motion .rest-ritual-actions button:hover,
@@ -108,10 +109,11 @@
 .reduce-motion .rest-ritual-panel .rest-ritual-progress-fill { transition: none; }
 /* 真实 App 同时带 .reduce-motion 与 .is-reduced-motion：与上面的 none 同特异性时后者胜出，
    这里用更高特异性把“reduced 只保留淡入”的验收口径落回来。 */
-.reduce-motion .rest-ritual-panel.is-reduced-motion .rest-ritual-step-body { animation: rest-ritual-fade 160ms ease; }
+.reduce-motion .rest-ritual-panel.is-reduced-motion .rest-ritual-step-body { animation: rest-ritual-fade 160ms ease !important; }
 
-/* 仪式是模态：打开时让语音气泡让位，避免面板上沿压住气泡（`data-ritual` 作为 :has() 回退）。 */
-.pet-window.is-expanded:has(.rest-ritual-panel) .speech-bubble,
+/* 仪式是模态：打开时让语音气泡让位，避免面板上沿压住气泡。
+   `:has()` 与属性回退拆成两条规则，老 WebView 不支持 :has() 时属性回退仍然生效。 */
+.pet-window.is-expanded:has(.rest-ritual-panel) .speech-bubble { visibility: hidden; pointer-events: none; }
 .pet-window.is-expanded[data-ritual="true"] .speech-bubble { visibility: hidden; pointer-events: none; }
 
 @keyframes rest-ritual-in { from { opacity: 0; transform: translateY(10px) scale(.97); } to { opacity: 1; transform: translateY(0) scale(1); } }

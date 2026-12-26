@@ -89,6 +89,9 @@ test("App.tsx 不再内联任何中文字面量", () => {
   for (const attribute of ["aria-label=", "aria-description=", "title="]) {
     assert.equal(source.includes(`${attribute}"`), false, `App.tsx must not hardcode ${attribute}"..."`);
   }
+  // 互动面板只是条件渲染：关闭时不得留下悬空的 aria-controls IDREF。
+  assert.ok(source.includes("aria-controls={interactionOpen ? interactionsId : undefined}"), "the interaction control must be conditional");
+  assert.equal(source.includes("aria-controls={interactionsId}"), false, "a closed panel must not leave a dangling aria-controls");
 });
 
 test("petWindowLines 的计时状态词与按钮标签逐字沿用迁移前的文案", () => {

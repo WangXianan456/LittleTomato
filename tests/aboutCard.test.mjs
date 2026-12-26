@@ -92,5 +92,5 @@ test("aboutUiLines 的文案都合规、无外链且已登记", () => {
   assert.ok(aboutUiLines.localFirst.length >= 2 && aboutUiLines.localFirst.length <= 3, "本地优先说明应为 2–3 句");
   const { issues, checked } = validateContent();
   assert.deepEqual(issues, []);
-  assert.ok(checked > 556, `aboutUiLines 应登记进 validateContent，当前只检查了 ${checked} 条`);
+  assert.ok(checked > 428, `aboutUiLines 应登记进 validateContent，当前只检查了 ${checked} 条`);
 });

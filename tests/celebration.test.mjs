@@ -304,6 +304,8 @@ test("celebration.css places the card at the top, themes both modes and honours 
   assert.match(css, /#faf7f2/);
   assert.match(css, /\[data-theme="dark"\]/);
   assert.match(css, /\.reduce-motion/);
+  assert.match(css, /\.celebration-status\s*\{/, "the live region keeps its own rhythm class");
+  assert.match(css, /\.celebration-status[^}]*display:\s*grid/, "the live region keeps the card's grid layout");
   assert.match(css, /@media \(prefers-reduced-motion: reduce\)/);
   assert.match(css, /@keyframes celebration-confetti/);
   assert.match(css, /\.celebration-confetti/);
