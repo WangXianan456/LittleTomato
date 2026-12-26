@@ -86,7 +86,7 @@ function stringEntries(value) {
  * comment) whenever a new copy table is registered, so unregistered copy
  * cannot slip into a component as a bare string.
  */
-const REGISTERED_CONTENT_ENTRIES = 609;
+const REGISTERED_CONTENT_ENTRIES = 612;
 
 test("aboutUiLines is fully registered and stays inside the contract", () => {
   const statics = [

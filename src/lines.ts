@@ -392,6 +392,8 @@ export const packUiLines = {
   /** 导入压缩提示：被淘汰的条数 / 被省略的问题条数。 */
   evicted: (count: number) => `已移除最旧的 ${count} 条记录。`,
   issuesTruncated: (count: number) => `问题过多，已省略 ${count} 条。`,
+  /** 清单汇总：共 N 个，通过 X，有问题 Y。 */
+  summary: (total: number, valid: number, invalid: number) => `共 ${total} 个，通过 ${valid}，有问题 ${invalid}`,
 } as const;
 
 /** 按码点计数，emoji 不会被算成两个字符。 */
@@ -577,6 +579,9 @@ export function validateContent(): { issues: LineIssue[]; checked: number } {
   for (const count of [1, 3, 20]) {
     check(`packUiLines.evicted(${count})`, packUiLines.evicted(count));
     check(`packUiLines.issuesTruncated(${count})`, packUiLines.issuesTruncated(count));
+  }
+  for (const [total, valid, invalid] of [[1, 1, 0], [3, 1, 2], [20, 12, 8]]) {
+    check(`packUiLines.summary(${total},${valid},${invalid})`, packUiLines.summary(total, valid, invalid));
   }
 
   for (const [key, template] of Object.entries(reminderTemplates)) {

@@ -99,7 +99,7 @@ const importSource = relativePath => import(pathToFileURL(join(root, relativePat
 const lines = await importSource("src/lines.ts");
 const validation = lines.validateContent();
 if (validation.issues.length > 0) fail(`文案：validateContent 报告 ${validation.issues.length} 个问题，首个是 ${validation.issues[0].where}：${validation.issues[0].problem}`);
-const registered = 609;
+const registered = 612;
 if (validation.checked < registered) fail(`文案：只登记了 ${validation.checked} 条，低于基线 ${registered}（新增文案要同步登记并更新本脚本与测试基线）`);
 notes.push(`文案：${validation.checked} 条登记，0 个问题`);
 

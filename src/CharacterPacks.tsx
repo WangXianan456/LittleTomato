@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { packUiLines } from "./lines";
-import { PACK_LIST_LIMIT, type PackList } from "./packStore";
+import { PACK_LIST_LIMIT, summarizePackList, type PackList } from "./packStore";
 
 /**
  * 设置窗口“角色包”页的展示组件：只展示已校验清单，导入与移除都由父组件处理。
@@ -33,6 +33,7 @@ function formatCheckedAt(checkedAtMs: number): string {
 export default function CharacterPacks({ list, storeIssue, onClear, onImportText, onRemove }: CharacterPacksProps) {
   const [reading, setReading] = useState(false);
   const [result, setResult] = useState<ImportOutcome | null>(null);
+  const counts = summarizePackList(list);
 
   function beginImport(file: File) {
     if (file.size > MAX_MANIFEST_BYTES) {
@@ -75,6 +76,7 @@ export default function CharacterPacks({ list, storeIssue, onClear, onImportText
       <p role="alert">{packUiLines.storeCorrupt}</p>
       <button type="button" onClick={onClear}>{packUiLines.clearList}</button>
     </div>}
+    {counts.total > 0 && <p className="pack-summary" role="status">{packUiLines.summary(counts.total, counts.valid, counts.invalid)}</p>}
     <div className="settings-card pack-import">
       <span>
         <strong>{packUiLines.importTitle}</strong>

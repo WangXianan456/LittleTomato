@@ -10,7 +10,7 @@
 .settings-form { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .settings-body { display: flex; flex: 1; min-height: 0; }
 /* 导航：选中项 = 胶囊底 + 左侧强调条；未选中为低对比正文色（≥4.5:1 于页面底色）。 */
-.settings-nav { padding: 16px 12px; width: 168px; flex: none; border-right: 1px solid var(--line); display: flex; flex-direction: column; gap: 8px; }
+.settings-nav { padding: 16px 12px; width: 168px; flex: none; min-height: 0; overflow-y: auto; border-right: 1px solid var(--line); display: flex; flex-direction: column; gap: 8px; }
 .settings-nav button { position: relative; text-align: left; display: flex; gap: 11px; align-items: center; padding: 11px 13px 11px 19px; background: transparent; border: 0; border-radius: 999px; color: var(--nav-text); cursor: pointer; font-size: 13px; white-space: nowrap; transition: background-color .16s ease, color .16s ease; }
 .settings-nav button::before { content: ""; position: absolute; left: 7px; top: 50%; margin-top: -8px; width: 3px; height: 16px; border-radius: 999px; background: var(--accent); opacity: 0; pointer-events: none; transition: opacity .16s ease; }
 .settings-nav button:hover { background: var(--nav-hover); }
@@ -159,6 +159,7 @@
 
 /* 清单上限说明与“读不回来”的恢复入口。 */
 .pack-limit { display: block; margin-top: 6px; color: var(--muted); font-size: 11px; }
+.pack-summary { margin: 0 0 10px; color: var(--muted); font-size: 12px; }
 .pack-recover { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; padding: 15px 19px; border-color: var(--accent); }
 .pack-recover p { margin: 0; color: var(--accent); font-size: 12px; }
 .pack-recover button { padding: 8px 12px; border: 1px solid var(--line); border-radius: 9px; background: var(--page); color: var(--text); font: inherit; font-size: 12px; cursor: pointer; }
