@@ -16,6 +16,7 @@
 ### 验证与工具
 
 - 新增 `scripts/soak-idle.ps1` 与 `npm run measure:soak`：按分钟采样 CPU/内存的 45 分钟空闲浸泡，用于验证长时间空闲不增长。
+- 45 分钟空闲浸泡实测（1.5.1 debug 构建）：工作集 88.4 → 85.3 MB（增长 −3.1 MB、峰值 88.9 MB），平均单核 CPU 0.09%、峰值 0.29%。
 - 新增 `tests/render.test.mjs`：用 `react-dom/server` 对成长面板、休息仪式（running/completed/ended）、引导（三步与三类询问）、庆祝、成长摘要、关于卡做多状态渲染回归（10 个用例，无 DOM 依赖），锁住语义、aria 与文案不会漂移。
 - 本轮回归：`npm test` **424/424**、文案 567、`cargo test` 70 项、`npm run check:gates` 通过、`tauri build --debug` 通过。
 
