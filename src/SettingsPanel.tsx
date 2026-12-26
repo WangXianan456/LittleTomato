@@ -15,10 +15,73 @@ import AboutCard from "./AboutCard";
 import { growthView } from "./growthView";
 import { createInitialGrowthState, type GrowthState } from "./growth";
 import { normalizeGrowthState } from "./growthStore";
-import { createStateStore } from "./stateStore";
+import CharacterPacks from "./CharacterPacks";
+import { addPackEntry, clampIssues, emptyPackList, fitPackList, normalizePackList, removePackEntry, type PackEntry, type PackList } from "./packStore";
+import { parseCharacterPack, type ValidationIssue } from "./characterPack";
+import { packUiLines } from "./lines";
+import { createStateStore, type StateStore } from "./stateStore";
 
-const tabs = [{ id: "characters", label: "伙伴小屋", icon: "♡" }, { id: "timer", label: "专注与休息", icon: "◷" }, { id: "reminder", label: "提醒", icon: "◔" }, { id: "appearance", label: "外观与陪伴", icon: "☀" }, { id: "stats", label: "统计", icon: "▥" }, { id: "growth", label: "成长", icon: "✿" }, { id: "data", label: "数据", icon: "▤" }, { id: "general", label: "通用", icon: "⚙" }] as const;
+const tabs = [{ id: "characters", label: "伙伴小屋", icon: "♡" }, { id: "pack", label: packUiLines.tabLabel, icon: "▦" }, { id: "timer", label: "专注与休息", icon: "◷" }, { id: "reminder", label: "提醒", icon: "◔" }, { id: "appearance", label: "外观与陪伴", icon: "☀" }, { id: "stats", label: "统计", icon: "▥" }, { id: "growth", label: "成长", icon: "✿" }, { id: "data", label: "数据", icon: "▤" }, { id: "general", label: "通用", icon: "⚙" }] as const;
 type Tab = typeof tabs[number]["id"];
+
+/** 内置角色 id 不能被角色包 manifest 复用；校验器自己不导入角色表，由调用方传入。 */
+const reservedPackIds: readonly string[] = characters.map(item => item.id);
+
+/** FNV-1a 32 位散列：只给读不出合法声明 id 的坏清单生成稳定的本地条目键。 */
+function importTextKey(text: string): string {
+  let hash = 0x811c9dc5;
+  for (let index = 0; index < text.length; index += 1) {
+    hash ^= text.charCodeAt(index);
+    hash = Math.imul(hash, 0x01000193) >>> 0;
+  }
+  return hash.toString(16).padStart(8, "0");
+}
+
+/** 读取失败清单里声明的文本字段；类型或长度不合规时返回 null，交给占位文案。 */
+function declaredText(value: unknown, maxLength: number): string | null {
+  if (typeof value !== "string") return null;
+  if (value.trim().length === 0 || value.length > maxLength) return null;
+  return value;
+}
+
+function invalidPackEntry(text: string, errors: ValidationIssue[], checkedAtMs: number): { entry: PackEntry; dropped: number } {
+  // 校验失败时仍尽量显示作者声明的字段；JSON 本身坏了就只用占位文案。
+  let declared: Record<string, unknown> = {};
+  try {
+    const parsed: unknown = JSON.parse(text);
+    if (typeof parsed === "object" && parsed !== null && !Array.isArray(parsed)) declared = parsed as Record<string, unknown>;
+  } catch { declared = {}; }
+  const declaredId = declaredText(declared.id, 64);
+  // 逐条保留校验器返回的问题；`path` 拼进 message，因为清单结构里只有 code/message。
+  // 写入前就按上限夹取，保证“写得进去的清单一定读得回来”。
+  const clamped = clampIssues(errors.map(issue => ({ code: issue.code, message: `${issue.path} · ${issue.message}` })));
+  return {
+    entry: {
+      id: declaredId !== null && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(declaredId) ? declaredId : `invalid-${importTextKey(text)}`,
+      name: declaredText(declared.name, 80) ?? packUiLines.importUnnamed,
+      version: declaredText(declared.version, 64) ?? packUiLines.importUnknown,
+      author: declaredText(declared.author, 80) ?? packUiLines.importUnknown,
+      license: declaredText(declared.license, 32) ?? packUiLines.importUnknown,
+      checkedAtMs,
+      issues: clamped.issues,
+      status: "invalid",
+    },
+    dropped: clamped.dropped,
+  };
+}
+
+/**
+ * 把一份 manifest 文本变成清单记录：成功时取校验后的 manifest 字段；失败时同样记录
+ * 一条“格式有问题”的条目，问题列表原样保留。只校验单份 manifest JSON，不读目录。
+ */
+function packEntryFromImport(text: string, checkedAtMs: number): { entry: PackEntry; dropped: number } {
+  const result = parseCharacterPack(text, { reservedIds: reservedPackIds });
+  if (result.ok) {
+    return { entry: { id: result.value.id, name: result.value.name, version: result.value.version, author: result.value.author, license: result.value.license, checkedAtMs, issues: [], status: "valid" }, dropped: 0 };
+  }
+  return invalidPackEntry(text, result.errors, checkedAtMs);
+}
+
 export default function SettingsPanel() {
   const [draft, setDraft] = useState<SettingsDraft>(defaultSettings);
   const [saved, setSaved] = useState<Settings | null>(null);
@@ -29,8 +92,12 @@ export default function SettingsPanel() {
   const [notice, setNotice] = useState("");
   const [failed, setFailed] = useState(false);
   const [growth, setGrowth] = useState<GrowthState>(createInitialGrowthState);
+  const [packs, setPacks] = useState<PackList>(emptyPackList);
+  /** 清单存档读不回来（store 已进入拒绝写入状态）时，页面必须给出清空恢复入口。 */
+  const [packStoreIssue, setPackStoreIssue] = useState(false);
   const dirtyRef = useRef(false);
   const saving = useRef(false);
+  const packStoreRef = useRef<StateStore<PackList> | null>(null);
   const form = useRef<HTMLFormElement>(null);
   const content = useRef<HTMLDivElement>(null);
   /** tab 与 tabpanel 共用的 id 前缀：每个 tab 的 id 与内容区的 aria-labelledby 由同一份命名派生。 */
@@ -79,6 +146,71 @@ export default function SettingsPanel() {
     }, 5000);
     return () => { disposed = true; window.clearInterval(interval); };
   }, [tab]);
+  // 角色包清单：只在打开“角色包”页时读取一次；本窗口是唯一写入者，不做轮询。
+  // 每次切回该页用 reload 重读，沿用 stateStore 既有的读取语义。
+  useEffect(() => {
+    if (tab !== "pack") return;
+    let disposed = false;
+    const store = ensurePackStore();
+    void store.reload().then(value => { if (!disposed) { setPacks(value); setPackStoreIssue(store.health().fellBack); } }).catch(() => { if (!disposed) { setPacks(emptyPackList()); setPackStoreIssue(true); } });
+    return () => { disposed = true; };
+  }, [tab]);
+  function ensurePackStore(): StateStore<PackList> {
+    if (packStoreRef.current === null) {
+      packStoreRef.current = createStateStore<PackList>({
+        get: (key: string) => invoke<string | null>("state_get", { key }),
+        set: (key: string, value: string) => invoke<void>("state_set", { key, value }),
+      }, { key: "ui.characterPacks", schemaVersion: 1, normalize: normalizePackList, createDefault: emptyPackList });
+    }
+    return packStoreRef.current;
+  }
+  // 父组件负责读写 storage 与调用校验器：组件只拿文本，不直接 invoke。
+  async function importPackText(text: string): Promise<{ ok: boolean; message: string }> {
+    const store = ensurePackStore();
+    let current: PackList;
+    try { current = await store.load(); }
+    catch { setPackStoreIssue(true); return { ok: false, message: packUiLines.importFailed }; }
+    const imported = packEntryFromImport(text, Date.now());
+    const merged = addPackEntry(current, imported.entry);
+    // 写入前先把清单压到 state_set 能接受的体积，避免“写得进去、读不回来”。
+    const fitted = fitPackList(merged);
+    try { await store.save(fitted.list); }
+    catch { setPackStoreIssue(true); return { ok: false, message: packUiLines.importFailed }; }
+    setPacks(fitted.list);
+    setPackStoreIssue(false);
+    const notes: string[] = [];
+    const droppedIssues = imported.dropped + fitted.truncated;
+    if (fitted.evicted > 0) notes.push(packUiLines.evicted(fitted.evicted));
+    if (droppedIssues > 0) notes.push(packUiLines.issuesTruncated(droppedIssues));
+    const entry = imported.entry;
+    const base = entry.status === "valid"
+      ? packUiLines.importValid(entry.name, entry.version)
+      : packUiLines.importInvalid(entry.issues.length + imported.dropped);
+    return { ok: entry.status === "valid", message: `${base}${notes.join("")}` };
+  }
+  function removePack(id: string) {
+    const store = ensurePackStore();
+    const current = packs;
+    const next = removePackEntry(current, id);
+    setPacks(next);
+    // onRemove 是同步签名：保存失败就回滚界面并在页脚说明，避免静默丢记录。
+    void store.save(next).catch(() => {
+      setFailed(true);
+      setPackStoreIssue(true);
+      setNotice(packUiLines.importFailed);
+      void store.reload().then(value => setPacks(value)).catch(() => setPacks(current));
+    });
+  }
+  /** 读不回来的清单只能整体重置：这是用户不必手删 SQLite 的恢复路径。 */
+  function clearPackList() {
+    const store = ensurePackStore();
+    void store.reset().then(value => {
+      setPacks(value);
+      setPackStoreIssue(false);
+      setFailed(false);
+      setNotice(packUiLines.clearDone);
+    }).catch(() => { setPackStoreIssue(true); setFailed(true); setNotice(packUiLines.importFailed); });
+  }
   useEffect(() => {
     const close = (event: KeyboardEvent) => {
       if (event.key === "Escape" && !saving.current) void getCurrentWindow().hide();
@@ -145,6 +277,7 @@ export default function SettingsPanel() {
           {!saved && <div role="status" className="settings-loading">{failed ? <><p>{notice}</p><button type="button" onClick={() => void load()}>重新读取</button></> : "正在读取你的设置…"}</div>}
           <fieldset disabled={!saved || busy || backupBusy}>
             {tab === "characters" && <section aria-labelledby="characters-heading"><div className="section-heading"><span className="collection-label">MEET YOUR LITTLE FRIENDS</span><h2 id="characters-heading">今天，想和谁一起？</h2><p>{characters.length} 位小伙伴，同一份陪伴。选好后点击保存。</p></div><div className="collection-filter" aria-label="角色分类">{([{ id: "all", label: `全部 · ${characters.length}` }, { id: "original", label: `原创伙伴 · ${originalCount}` }, { id: "cartoon", label: `卡通伙伴 · ${cartoonCount}` }] as const).map(item => <button key={item.id} type="button" aria-pressed={collection === item.id} onClick={() => setCollection(item.id)}>{item.label}</button>)}</div><div className="character-grid" role="group" aria-label="选择桌宠角色">{characters.filter(item => collection === "all" || cartoonIds.includes(item.id) === (collection === "cartoon")).map(item => <button key={item.id} type="button" className="character-card" aria-pressed={draft.character === item.id} aria-label={item.name} onClick={() => update("character", item.id)}><span className="character-art reduce-motion" data-palette={item.id} style={paletteVars(item.id) as React.CSSProperties}><span className="tomato" data-character={item.id}><PetFeatures character={item.id} /></span></span><span className="character-name">{item.name}<span className="character-check" aria-hidden="true">{draft.character === item.id ? "✓" : "+"}</span></span><span className="character-subtitle">{item.subtitle}</span></button>)}</div><p className="character-hint">切换伙伴会保留你的计时与专注记录。</p></section>}
+            {tab === "pack" && <CharacterPacks list={packs} storeIssue={packStoreIssue} onClear={clearPackList} onImportText={importPackText} onRemove={removePack} />}
             {tab === "timer" && <section aria-labelledby="timer-heading"><div className="section-heading"><h2 id="timer-heading">专注与休息</h2><p>认真做一件事，也留一点时间休息。</p></div><div className="settings-card duration-grid">{(["focusMinutes", "shortBreakMinutes", "longBreakMinutes", "roundsBeforeLongBreak"] as NumberKey[]).map(numberField)}</div><div className="setting-note"><span aria-hidden="true">↳</span><p>当前进行中或暂停的计时保持不变。<br />新的时长将在下一轮开始时使用。</p></div></section>}
             {tab === "reminder" && <section aria-labelledby="reminder-heading"><div className="section-heading"><h2 id="reminder-heading">提醒</h2><p>让提醒温柔一点，或更坚定一点。</p></div>
               <div className="settings-card">

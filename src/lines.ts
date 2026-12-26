@@ -336,6 +336,64 @@ export const aboutUiLines = {
   releaseHint: "更新在 Releases 页，用浏览器自己打开。",
 } as const;
 
+/**
+ * 设置窗口“角色包”页：只做 manifest 格式校验与本地清单管理。
+ *
+ * 这一页不加载、不解压、也不渲染外部角色，所以文案必须明确写出“暂不支持切换
+ * 角色”，避免把“格式通过”误读成“角色已经可用”。条件列表里的问题正文由
+ * `characterPack.ts` 的校验器返回，逐行完整展示；这里只登记固定的前缀与标签。
+ */
+export const packUiLines = {
+  /** 设置导航里的 tab 标签。 */
+  tabLabel: "角色包",
+  title: "角色包",
+  subtitle: "只校验 JSON 清单的格式，不加载也不渲染外部角色。",
+  disclaimer: "暂不支持切换角色：这里只记录格式校验结果。",
+  empty: "还没有导入过角色包。",
+  importTitle: "导入角色包清单",
+  importHint: "只读取文本做格式校验，不上传、不解压、不加载。",
+  importButton: "选择角色包清单…",
+  importing: "正在校验…",
+  tooLarge: "文件太大了，清单文本应小于 256 KB。",
+  readFailed: "没能读取这个文件，请重试。",
+  unknownTime: "未知时间",
+  remove: "移除",
+  /** 移除按钮的无障碍名称：带角色包名称，避免一排“移除”分不清。 */
+  removeAria: (name: string) => `移除 ${name}`,
+  /** 与 `PackEntry.status` 一一对应。 */
+  status: {
+    valid: "格式通过",
+    invalid: "格式有问题",
+  },
+  labels: {
+    version: "版本",
+    author: "作者",
+    license: "许可",
+    checkedAt: "校验时间",
+  },
+  issues: {
+    label: "校验问题",
+    /** 每条问题的前缀；校验器返回的问题正文作为数据逐行完整展示。 */
+    prefix: (index: number, code: string) => `问题 ${index}：${code}`,
+  },
+  /** 导入结果消息模板：成功一条、失败一条。 */
+  importValid: (name: string, version: string) => `格式通过：${name} ${version}。`,
+  importInvalid: (count: number) => `发现 ${count} 个格式问题，已记入清单。`,
+  importFailed: "暂时无法保存角色包清单，请重试。",
+  /** 校验器读不出名称 / 版本 / 作者 / 许可时的占位文案。 */
+  importUnnamed: "未命名的角色包",
+  importUnknown: "—",
+  /** 清单上限说明。 */
+  listLimit: (limit: number) => `最多保留 ${limit} 个角色包，更早的会自动移除。`,
+  /** 清单读不回来时的恢复提示与操作。 */
+  storeCorrupt: "角色包清单读不出来，可清空后重新导入。",
+  clearList: "清空清单",
+  clearDone: "清单已清空。",
+  /** 导入压缩提示：被淘汰的条数 / 被省略的问题条数。 */
+  evicted: (count: number) => `已移除最旧的 ${count} 条记录。`,
+  issuesTruncated: (count: number) => `问题过多，已省略 ${count} 条。`,
+} as const;
+
 /** 按码点计数，emoji 不会被算成两个字符。 */
 export function lineLength(line: string) {
   return [...line].length;
@@ -500,6 +558,26 @@ export function validateContent(): { issues: LineIssue[]; checked: number } {
   check("aboutUiLines.releaseLabel", aboutUiLines.releaseLabel, MAX_SHORT_CHARS);
   check("aboutUiLines.releaseAddress", aboutUiLines.releaseAddress);
   check("aboutUiLines.releaseHint", aboutUiLines.releaseHint);
+
+  // 角色包页：静态文案逐条登记，模板按样例参数展开后同样受长度契约约束。
+  collectTable(packUiLines, "packUiLines", MAX_LINE_CHARS, check);
+  for (const name of ["示例角色", "Sample Pack"]) {
+    check(`packUiLines.removeAria(${name})`, packUiLines.removeAria(name));
+  }
+  for (const code of ["REQUIRED", "INVALID_JSON"]) {
+    check(`packUiLines.issues.prefix(1,${code})`, packUiLines.issues.prefix(1, code));
+  }
+  for (const [name, version] of [["示例角色", "1.0.0"], ["Sample Pack", "2.3.4-beta.1"]]) {
+    check(`packUiLines.importValid(${name},${version})`, packUiLines.importValid(name, version));
+  }
+  for (const count of [1, 3, 20]) {
+    check(`packUiLines.importInvalid(${count})`, packUiLines.importInvalid(count));
+  }
+  check("packUiLines.listLimit(20)", packUiLines.listLimit(20));
+  for (const count of [1, 3, 20]) {
+    check(`packUiLines.evicted(${count})`, packUiLines.evicted(count));
+    check(`packUiLines.issuesTruncated(${count})`, packUiLines.issuesTruncated(count));
+  }
 
   for (const [key, template] of Object.entries(reminderTemplates)) {
     for (const name of names) check(`reminderTemplates.${key}(${name})`, template(name));
