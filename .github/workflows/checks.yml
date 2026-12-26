@@ -1,0 +1,53 @@
+name: checks
+
+# 仓库自带的自动闸门：与本地 `npm run check:all` + Rust 门禁保持一致。
+# 说明见 docs/2026-12-27-ci.md。首次在 GitHub 上运行时需要人工确认一次结果。
+on:
+  push:
+    branches:
+      - main
+      - "night/**"
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  frontend:
+    name: frontend checks
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+      - run: npm ci
+      - name: typecheck
+        run: npm run check
+      - name: unit tests
+        run: npm test
+      - name: copy contract
+        run: npm run check:lines
+      - name: engineering gates
+        run: npm run check:gates
+      - name: production bundle
+        run: npm run build
+
+  rust:
+    name: rust checks
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+      - name: formatting
+        run: cargo fmt --manifest-path src-tauri/Cargo.toml -- --check
+      - name: clippy
+        run: cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings
+      - name: tests
+        run: cargo test --manifest-path src-tauri/Cargo.toml
