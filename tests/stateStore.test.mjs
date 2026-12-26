@@ -181,6 +181,8 @@ test("save writes the versioned envelope and updates the cache", async () => {
   const store = createStateStore(transport, spec);
   const value = { growth: 12, seen: ["x"] };
 
+  // 写入必须先有一次成功读取：读失败（回退默认值）时 save 会拒绝覆盖真实存档。
+  await store.load();
   await store.save(value);
 
   assert.equal(transport.calls.set.length, 1);
@@ -189,7 +191,7 @@ test("save writes the versioned envelope and updates the cache", async () => {
   assert.equal(transport.calls.set[0].value, envelope(value));
 
   const loaded = await store.load();
-  assert.equal(transport.calls.get.length, 0);
+  assert.equal(transport.calls.get.length, 1);
   assert.equal(loaded, value);
 });
 
@@ -216,11 +218,52 @@ test("an unserializable value rejects before any write", async () => {
   const { spec } = makeSpec();
   const store = createStateStore(transport, spec);
 
+  await store.load();
   await assert.rejects(store.save({ growth: 1n, seen: [] }), TypeError);
   assert.equal(transport.calls.set.length, 0);
 
   const loaded = await store.load();
   assert.deepEqual(loaded, DEFAULT_VALUE);
+});
+
+test("save before a successful load is refused so defaults never overwrite an archive", async () => {
+  const transport = fakeTransport();
+  const { spec } = makeSpec();
+  const store = createStateStore(transport, spec);
+
+  await assert.rejects(store.save({ growth: 3, seen: [] }), /before the first successful load/);
+  assert.equal(transport.calls.set.length, 0);
+});
+
+test("a corrupted archive falls back, blocks writes, and reload recovers after repair", async () => {
+  const options = { get: () => "not json at all" };
+  const transport = fakeTransport(options);
+  const { spec } = makeSpec();
+  const store = createStateStore(transport, spec);
+
+  const value = await store.load();
+  assert.deepEqual(value, DEFAULT_VALUE);
+  assert.deepEqual(store.health(), { loaded: true, fellBack: true });
+  await assert.rejects(store.save({ growth: 5, seen: [] }), /fell back to defaults/);
+  assert.equal(transport.calls.set.length, 0);
+
+  delete options.get;
+  options.initial = envelope({ growth: 4, seen: ["repaired"] });
+  const reloaded = await store.reload();
+  assert.equal(reloaded.growth, 4);
+  assert.deepEqual(store.health(), { loaded: true, fellBack: false });
+  await store.save({ growth: 6, seen: [] });
+  assert.equal(transport.calls.set.length, 1);
+  assert.deepEqual(JSON.parse(transport.calls.set[0].value), { schemaVersion: 3, value: { growth: 6, seen: [] } });
+});
+
+test("a missing record is a clean empty store, not a fallback", async () => {
+  const transport = fakeTransport();
+  const { spec } = makeSpec();
+  const store = createStateStore(transport, spec);
+
+  await store.load();
+  assert.deepEqual(store.health(), { loaded: true, fellBack: false });
 });
 
 test("reset persists a fresh default and returns it", async () => {

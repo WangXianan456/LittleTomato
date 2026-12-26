@@ -412,3 +412,6 @@ button:disabled { opacity: .6; cursor: wait; }
 /* 窗口隐藏或空闲 settle 后只停桌宠自身的循环动画：看不见的呼吸与眨眼不必继续占用 CPU。
    气泡入场、提醒面板、仪式面板这类一次性动画保持正常，避免卡在半途。 */
 .pet-window[data-render-paused="true"] .pet-stage :is(.tomato, .tomato *, .sleep-zzz) { animation-play-state: paused !important; }
+
+/* 点击互动与环境反应的一次性动画属于“用户期待看到”的反馈，不被 settle 暂停。 */
+.pet-window[data-render-paused="true"] .pet-stage :is(.tomato[data-reaction] *, .pet-sparkles, .pet-sparkles *) { animation-play-state: running !important; }

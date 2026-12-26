@@ -19,12 +19,13 @@ import { playReminderChime } from "./sound.ts";
 import type { Presence } from "./presence.ts";
 import "./reminder.css";
 import { createStateStore, type StateTransport } from "./stateStore";
-import { applyGrowthEvent, createInitialGrowthState, type GrowthState } from "./growth";
+import { applyGrowthEvent, createInitialGrowthState, type GrowthEvent, type GrowthState } from "./growth";
 import {
   createInitialAmbientHistory,
   growthEventFromCompletion,
   normalizeAmbientHistory,
   normalizeGrowthState,
+  trimAppliedEventIds,
   type AmbientHistory,
   type CompletionRecord,
 } from "./growthStore";
@@ -40,6 +41,8 @@ import { planAppRender } from "./renderPlan";
 import { effectiveReducedMotion } from "./reducedMotion";
 import { restRitualLines } from "./lines.ts";
 import { growthView } from "./growthView";
+import CelebrationView from "./Celebration";
+import { celebrationForFirstFocus, celebrationForStageUp, type Celebration as CelebrationMoment } from "./celebrationMoments";
 
 /** 持久化命令的薄封装：stateStore 只认 get/set，不直接依赖 Tauri。 */
 const stateTransport: StateTransport = {
@@ -112,6 +115,12 @@ function App() {
   const [renderPaused, setRenderPaused] = useState(false);
   const lastActivity = useRef(performance.now());
   const interacting = useRef(false);
+  const [storesReady, setStoresReady] = useState(false);
+  const [persistError, setPersistError] = useState(false);
+  const [celebration, setCelebration] = useState<CelebrationMoment | null>(null);
+  /** Esc 只收起本轮引导，不写任何状态；真正的“跳过”必须由用户点按钮。 */
+  const onboardingDismissedRef = useRef(false);
+  const promptKeyRef = useRef("");
   const growthSnapshot = growthView(growth);
   useEffect(() => { setMessage(characterLines[character.id]?.greeting ?? characterLines.tomato.greeting); setReaction(null); }, [character]);
   useEffect(() => () => window.clearTimeout(reactionTimer.current), []);
@@ -132,38 +141,88 @@ function App() {
   }, []);
 
   // 成长 / 首次引导 / 环境反应历史：启动时读一次，之后按事件写回。
+  function adoptStoredState(storedGrowth: GrowthState, storedOnboarding: OnboardingState, storedAmbient: AmbientHistory) {
+    growthRef.current = storedGrowth;
+    setGrowth(storedGrowth);
+    ambientRef.current = storedAmbient;
+    setAmbientHistory(storedAmbient);
+    if (launchRecorded) {
+      onboardingRef.current = storedOnboarding;
+      setOnboarding(storedOnboarding);
+    } else {
+      launchRecorded = true;
+      applyOnboarding({ type: "launch" }, storedOnboarding);
+    }
+    // 读失败时 store 会拒绝后续写入，界面必须能看到“没有保存成功”，而不是静默清零。
+    setPersistError(growthStore.health().fellBack || onboardingStore.health().fellBack || ambientStore.health().fellBack);
+  }
+
   useEffect(() => {
     let disposed = false;
     void (async () => {
       const [storedGrowth, storedOnboarding, storedAmbient] = await Promise.all([growthStore.load(), onboardingStore.load(), ambientStore.load()]);
       if (disposed) return;
-      growthRef.current = storedGrowth;
-      setGrowth(storedGrowth);
-      ambientRef.current = storedAmbient;
-      setAmbientHistory(storedAmbient);
-      if (launchRecorded) {
-        onboardingRef.current = storedOnboarding;
-        setOnboarding(storedOnboarding);
-      } else {
-        launchRecorded = true;
-        applyOnboarding({ type: "launch" }, storedOnboarding);
-      }
+      adoptStoredState(storedGrowth, storedOnboarding, storedAmbient);
+      setStoresReady(true);
     })();
     return () => { disposed = true; };
   }, []);
 
-  // 引导只在安全时刻出现：专注进行中、有未处理提醒、全屏或打盹时都不打扰。
+  // 备份恢复会换掉数据库文件并发出 timer-changed：两个 webview 都必须重读状态，
+  // 否则桌宠窗口会拿着恢复前的内存快照继续写回，把恢复结果又覆盖掉。
   useEffect(() => {
-    if (!onboarding) { setOnboardingPrompt(null); return; }
+    let disposed = false;
+    const listener = listen("timer-changed", () => {
+      void (async () => {
+        const [storedGrowth, storedOnboarding, storedAmbient] = await Promise.all([
+          growthStore.reload(),
+          onboardingStore.reload(),
+          ambientStore.reload(),
+        ]);
+        if (disposed) return;
+        adoptStoredState(storedGrowth, storedOnboarding, storedAmbient);
+        setStoresReady(true);
+      })();
+    });
+    return () => { disposed = true; void listener.then(unlisten => unlisten()); };
+  }, []);
+
+  // 引导只在安全时刻出现：专注进行中、有未处理提醒、全屏或打盹时都不打扰。
+  function quietHoursActive(): boolean {
+    const current = settingsRef.current;
+    if (!current.quietHours) return false;
+    const now = new Date();
+    const minute = now.getHours() * 60 + now.getMinutes();
+    const start = current.quietStartMinutes;
+    const end = current.quietEndMinutes;
+    if (start === end) return false;
+    return start < end ? minute >= start && minute < end : minute >= start || minute < end;
+  }
+
+  useEffect(() => {
+    if (!onboarding || !storesReady) { setOnboardingPrompt(null); return; }
     const prompt = chooseOnboardingPrompt(onboarding, {
       nowMs: Date.now(),
       focusRunning: timer?.status === "running",
       reminderPending: reminder?.status === "pending",
       hidden: Boolean(presence?.autoHidden || presence?.fullscreen),
+      // 连续三次启动都被忽略之后就不再弹引导：宁可少打扰，也不做永久的开场墙。
+      suppressed:
+        (onboarding.stage === "in_progress" && onboarding.launches > 3) ||
+        onboardingDismissedRef.current ||
+        timer?.status === "paused" ||
+        timer?.status === "completed" ||
+        quietHoursActive() ||
+        !storesReady,
     });
     if (!prompt) { setOnboardingPrompt(null); return; }
     const view = onboardingView(prompt);
-    setOnboardingPrompt(view);
+    // 轮询每秒都会重算；内容不变时不要制造新对象，避免每秒无谓重渲染。
+    const key = JSON.stringify(view);
+    if (key !== promptKeyRef.current) {
+      promptKeyRef.current = key;
+      setOnboardingPrompt(view);
+    }
     if (view.kind === "ask" && onboarding.askShownAtLaunch !== onboarding.launches) {
       applyOnboarding({ type: "ask_shown", ask: view.ask }, onboarding);
     }
@@ -214,29 +273,45 @@ function App() {
 
   // 完成一轮专注/休息后记入成长档案；历史行 id 保证重启后不重复计数。
   useEffect(() => {
-    if (timer?.status !== "completed") return;
+    if (timer?.status !== "completed" || !storesReady) return;
     void (async () => {
       try {
-        const records = await invoke<CompletionRecord[]>("timer_history", { days: 1 });
-        const record = records.length > 0 ? records[records.length - 1] : null;
-        const event = record ? growthEventFromCompletion(record) : null;
-        if (!event) return;
-        const current = growthRef.current;
-        if (current.appliedEventIds.includes(event.id)) return;
-        const next = applyGrowthEvent(current, event);
+        // 回看最近 7 天：窗口被节流、系统时钟回拨或跨过 24h 的完成也能补记；
+        // 已应用的 id 会跳过，因此重复观察不会重复计数。
+        const records = await invoke<CompletionRecord[]>("timer_history", { days: 7 });
+        const events = records.map(growthEventFromCompletion).filter((event): event is GrowthEvent => event !== null);
+        let next = growthRef.current;
+        let applied = false;
+        let celebrated = false;
+        let lastFocusAtMs: number | null = null;
+        for (const event of events) {
+          if (next.appliedEventIds.includes(event.id)) continue;
+          const previous = next;
+          next = applyGrowthEvent(next, event);
+          applied = true;
+          if (event.kind === "focus_completed") {
+            lastFocusAtMs = event.atMs;
+            if (!celebrated) {
+              const moment = celebrationForStageUp(previous, next) ?? celebrationForFirstFocus(previous, next);
+              if (moment) { setCelebration(moment); setExpanded(true); celebrated = true; }
+            }
+          }
+        }
+        if (!applied) return;
+        next = trimAppliedEventIds(next);
         growthRef.current = next;
         setGrowth(next);
-        void growthStore.save(next).catch(() => setError(true));
-        if (event.kind === "focus_completed") {
-          const history: AmbientHistory = { ...ambientRef.current, lastFocusCompletedAt: event.atMs };
+        growthStore.save(next).then(() => setPersistError(false)).catch(() => setPersistError(true));
+        if (lastFocusAtMs !== null) {
+          const history: AmbientHistory = { ...ambientRef.current, lastFocusCompletedAt: lastFocusAtMs };
           ambientRef.current = history;
           setAmbientHistory(history);
-          void ambientStore.save(history).catch(() => setError(true));
-          applyOnboarding({ type: "focus_completed", nowMs: event.atMs });
+          ambientStore.save(history).then(() => setPersistError(false)).catch(() => setPersistError(true));
+          applyOnboarding({ type: "focus_completed", nowMs: lastFocusAtMs });
         }
       } catch { /* 读取历史失败时下一次轮询会重试 */ }
     })();
-  }, [timer?.status, timer?.phase]);
+  }, [timer?.status, timer?.phase, storesReady]);
 
   // 小休息仪式自己走秒；面板只读 view，不自己计时。
   useEffect(() => {
@@ -253,7 +328,7 @@ function App() {
     const next = reduceOnboarding(current, event);
     onboardingRef.current = next;
     setOnboarding(next);
-    void onboardingStore.save(next).catch(() => setError(true));
+    onboardingStore.save(next).then(() => setPersistError(false)).catch(() => setPersistError(true));
   }
 
   function updateRenderPlan(snapshot: Snapshot, currentPresence: Presence | null) {
@@ -287,6 +362,7 @@ function App() {
     const reaction = ambientCandidate({
       now,
       mode: assessment.mode,
+      suppressed: !assessment.effects.ambient,
       focusCount: growthRef.current.focusCompleted,
       breakCount: growthRef.current.breakCompleted,
       lastFocusCompletedAt: history.lastFocusCompletedAt,
@@ -296,6 +372,8 @@ function App() {
     if (!reaction) return;
     const bubble = ambientBubble(reaction);
     if (bubble) {
+      // 反应动画是一次性的；若窗口正处在 idle settle，先恢复绘制再播放。
+      setRenderPaused(false);
       window.clearTimeout(reactionTimer.current);
       setMessage(bubble);
       setReaction("wave");
@@ -310,37 +388,47 @@ function App() {
     };
     ambientRef.current = next;
     setAmbientHistory(next);
-    void ambientStore.save(next).catch(() => setError(true));
+    ambientStore.save(next).then(() => setPersistError(false)).catch(() => setPersistError(true));
   }
 
   function onboardingPrimary() {
     const view = onboardingPromptRef.current;
     if (!view || view.kind !== "step") return;
-    if (view.stepIndex >= view.stepCount - 1) {
-      applyOnboarding({ type: "advance" });
-      setOnboardingPrompt(null);
-      void act("start");
-      return;
-    }
+    if (view.stepIndex < view.stepCount - 1) { applyOnboarding({ type: "advance" }); return; }
+    // 末步“开始专注”：沿用计时器当前允许的动作，避免暂停/已完成状态下点出错误。
     applyOnboarding({ type: "advance" });
+    setOnboardingPrompt(null);
+    const nextAction = timer ? primaryAction(timer).action : "start";
+    void act(nextAction);
   }
 
   function onboardingSecondary() {
+    onboardingDismissedRef.current = false;
     applyOnboarding({ type: "skip_all" });
     setOnboardingPrompt(null);
   }
 
-  function onboardingAccept() {
+  /** Esc 只收起本轮引导，不写任何状态，也不把询问永久判死。 */
+  function onboardingEscape() {
+    onboardingDismissedRef.current = true;
+    setOnboardingPrompt(null);
+  }
+
+  async function onboardingAccept() {
     const view = onboardingPromptRef.current;
     if (!view || view.kind !== "ask") return;
-    applyOnboarding({ type: "ask_response", ask: view.ask, response: "accepted" });
     setOnboardingPrompt(null);
     // 只有“开机自动出现”需要立刻落到设置里；其余询问只记录在本地，不联网。
     if (view.ask === "autostart") {
-      void invoke<{ settings: Settings }>("save_settings", { settings: { ...settingsRef.current, launchOnStartup: true } })
-        .then(result => setSettings(result.settings))
-        .catch(() => setError(true));
+      try {
+        const result = await invoke<{ settings: Settings; warning: string | null }>("save_settings", { settings: { ...settingsRef.current, launchOnStartup: true } });
+        // 没真正生效（例如此系统不允许注册自启）就不记答案，下次还能再问，也不会误导。
+        if (result.warning) { setPersistError(true); return; }
+        setSettings(result.settings);
+        setPersistError(false);
+      } catch { setPersistError(true); return; }
     }
+    applyOnboarding({ type: "ask_response", ask: view.ask, response: "accepted" });
   }
 
   function onboardingDecline() {
@@ -364,7 +452,7 @@ function App() {
     // Also follows the small breathing motion of the pet's hit target.
     const interval = window.setInterval(update, 200);
     return () => { observer.disconnect(); window.clearInterval(interval); };
-  }, [quit, resetConfirm, interactionOpen, expanded, settings.petSize, ritual === null, onboardingPrompt === null, renderPaused]);
+  }, [quit, resetConfirm, interactionOpen, expanded, settings.petSize, ritual === null, onboardingPrompt === null, celebration === null, renderPaused]);
 
   function collapse() {
     setExpanded(false); setInteractionOpen(false);
@@ -373,6 +461,7 @@ function App() {
 
   function interact(kind: Interaction) {
     if (performance.now() < reactionCooldown.current) return;
+    setRenderPaused(false);
     reactionCooldown.current = performance.now() + 500;
     window.clearTimeout(reactionTimer.current);
     setReaction(kind);
@@ -412,14 +501,14 @@ function App() {
   const reminderDue = reminder?.status === "pending";
   const sleeping = Boolean(presence?.sleeping) && !reminderDue;
   const snooze = reminder ? snoozeSummary(reminder) : null;
-  const speech = error ? speechLines.error : timer?.recovery ? recoveryMessage(timer.recoveryReason) : completed ? (timer.phase === "focus" ? speechLines.focusCompleted : speechLines.restCompleted) : reaction ? message : sleeping ? speechLines.sleeping : running ? (timer.phase === "focus" ? speechLines.focusing : speechLines.resting) : message;
+  const speech = error || persistError ? speechLines.error : timer?.recovery ? recoveryMessage(timer.recoveryReason) : completed ? (timer.phase === "focus" ? speechLines.focusCompleted : speechLines.restCompleted) : reaction ? message : sleeping ? speechLines.sleeping : running ? (timer.phase === "focus" ? speechLines.focusing : speechLines.resting) : message;
   const action = timer ? primaryAction(timer) : { action: "start", label: "准备中" };
 
   return (
     <main ref={root} className={`pet-window ${expanded ? "is-expanded" : "is-compact"} ${reducedMotion ? "reduce-motion" : ""}`} data-theme={theme} data-sleeping={sleeping ? "true" : "false"} data-render-paused={renderPaused ? "true" : "false"} style={{ "--pet-scale": settings.petSize / 160 } as React.CSSProperties}
-      onPointerDownCapture={() => { lastActivity.current = performance.now(); interacting.current = true; }}
-      onPointerMove={() => { lastActivity.current = performance.now(); }}
-      onPointerUpCapture={() => { lastActivity.current = performance.now(); interacting.current = false; }}
+      onPointerDownCapture={() => { lastActivity.current = performance.now(); interacting.current = true; setRenderPaused(false); }}
+      onPointerMove={() => { lastActivity.current = performance.now(); setRenderPaused(false); }}
+      onPointerUpCapture={() => { lastActivity.current = performance.now(); interacting.current = false; setRenderPaused(false); }}
       onKeyDown={event => { if (event.key === "Escape" && !quit && !resetConfirm && !interactionOpen && !snoozeOpen && !ritual && !onboardingPrompt) { event.preventDefault(); collapse(); } }}>
       <div style={{ display: "contents" }} inert={quit || resetConfirm || Boolean(ritual) || Boolean(onboardingPrompt)}>
       <section data-hit="22" className="speech-bubble" aria-live={expanded ? "polite" : "off"} aria-hidden={!expanded} inert={!expanded}
@@ -481,7 +570,8 @@ function App() {
         <p className="interaction-hint">点击角色也能摸摸它，按住可以拖动。<br />互动不会暂停或重置你的计时。</p>
       </section>}
       </div>
-      {onboardingPrompt && <OnboardingPanel view={onboardingPrompt} onPrimary={onboardingPrimary} onSecondary={onboardingSecondary} onAccept={onboardingAccept} onDecline={onboardingDecline} />}
+      {celebration && <CelebrationView celebration={celebration} reducedMotion={reducedMotion} onDone={() => setCelebration(null)} />}
+      {onboardingPrompt && <OnboardingPanel view={onboardingPrompt} onPrimary={onboardingPrimary} onSecondary={onboardingSecondary} onAccept={onboardingAccept} onDecline={onboardingDecline} onEscape={onboardingEscape} />}
       {ritual && <RestRitualPanel view={restRitualView(ritual)} reducedMotion={reducedMotion} onSkipStep={() => setRitual(current => (current ? skipRestRitualStep(current) : current))} onFinishEarly={() => setRitual(current => (current ? finishRestRitual(current, "ended") : current))} onRestart={() => setRitual(startRestRitual())} onDone={() => setRitual(null)} />}
       {quit && <ConfirmDialog title="退出小番茄" confirmLabel="保存并退出" onCancel={() => setQuit(false)} onConfirm={() => void invoke("quit_app").catch(() => setError(true))}>先休息一下？计时进度会保存，下次回来可以继续。</ConfirmDialog>}
       {resetConfirm && <ConfirmDialog title="结束这一轮？" cancelLabel="继续这一轮" confirmLabel="结束并重置" busy={busy} onCancel={() => setResetConfirm(false)} onConfirm={() => { void act("reset").then(ok => { if (ok) setResetConfirm(false); }); }}>这一轮不会计入已完成次数。想稍后继续，可以先取消再暂停。</ConfirmDialog>}

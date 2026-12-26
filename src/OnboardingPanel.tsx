@@ -11,12 +11,14 @@ import "./onboardingPanel.css";
  * only wires the card chrome, focus handling and the four callbacks so hosts
  * decide what "next", "skip", "accept" and "decline" mean.
  */
-export default function OnboardingPanel({ view, onPrimary, onSecondary, onAccept, onDecline }: {
+export default function OnboardingPanel({ view, onPrimary, onSecondary, onAccept, onDecline, onEscape }: {
   view: OnboardingView;
   onPrimary: () => void;
   onSecondary: () => void;
   onAccept: () => void;
   onDecline: () => void;
+  /** Escape without side effects: hosts should retract the card for this launch only. */
+  onEscape?: () => void;
 }) {
   const card = useRef<HTMLElement>(null);
   const primaryButton = useRef<HTMLButtonElement>(null);
@@ -33,16 +35,18 @@ export default function OnboardingPanel({ view, onPrimary, onSecondary, onAccept
   const primaryLabel = isStep ? view.primaryLabel : view.acceptLabel;
   const secondaryLabel = isStep ? view.secondaryLabel : view.declineLabel;
   const primaryAction = isStep ? onPrimary : onAccept;
-  // Escape dismisses via the secondary action: skipping a step, or declining an
-  // ask (which the host records as an answer instead of dropping the question).
   const secondaryAction = isStep ? onSecondary : onDecline;
+  // Escape is a modal-close gesture: when the host provides `onEscape` it only
+  // hides the card for this launch, so a stray key press cannot permanently
+  // skip the walkthrough or record a "declined" answer.
+  const escapeAction = onEscape ?? secondaryAction;
 
   return <div className="onboarding-backdrop" data-hit="0" role="presentation">
     <section ref={card} className="onboarding-card" role="dialog" aria-modal="true" aria-labelledby={titleId} onKeyDown={event => {
       if (event.key === "Escape") {
         event.preventDefault();
         event.stopPropagation();
-        secondaryAction();
+        escapeAction();
       }
       if (event.key === "Tab") {
         const buttons = Array.from(card.current?.querySelectorAll<HTMLButtonElement>("button:not(:disabled)") ?? []);

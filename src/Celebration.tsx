@@ -1,0 +1,60 @@
+/**
+ * Controlled one-time celebration overlay (stage up / first focus).
+ *
+ * Rendering only: the host decides when a celebration exists and passes the
+ * prepared data from ./celebrationMoments.ts, so this component never reads growth
+ * state, time, storage or Tauri APIs itself. It is not a dialog: it never takes
+ * focus, never traps the keyboard and adds no full-window backdrop, so a
+ * celebration can appear while the user keeps focusing without stealing input.
+ *
+ * All visible copy comes from `celebration` (built out of the registered
+ * tables in ./lines.ts) plus `celebrationUiLines.close` for the dismiss button.
+ */
+import { useEffect, useRef } from "react";
+import type { Celebration } from "./celebrationMoments.ts";
+import { celebrationUiLines } from "./lines.ts";
+import "./celebration.css";
+
+/** Auto-dismiss delay in milliseconds, shared with the tests and host docs. */
+export const CELEBRATION_AUTO_DISMISS_MS = 5000;
+
+export default function Celebration({ celebration, reducedMotion, onDone }: {
+  celebration: Celebration;
+  reducedMotion: boolean;
+  onDone: () => void;
+}) {
+  // The host re-renders on every timer tick and may pass a fresh callback each
+  // render; keeping it in a ref means those renders do not restart the timer.
+  const onDoneRef = useRef(onDone);
+  useEffect(() => {
+    onDoneRef.current = onDone;
+  }, [onDone]);
+
+  // Mount (or a genuinely new celebration) schedules a single auto-dismiss;
+  // unmounting always clears it. A new `kind`/`stage` pair is a new moment,
+  // while re-rendering the same celebration keeps the original deadline.
+  useEffect(() => {
+    const timer = window.setTimeout(() => onDoneRef.current(), CELEBRATION_AUTO_DISMISS_MS);
+    return () => window.clearTimeout(timer);
+  }, [celebration.kind, celebration.stage]);
+
+  return (
+    <section
+      data-hit="20"
+      className={`celebration-card${reducedMotion ? " is-reduced-motion" : ""}`}
+      role="status"
+      aria-live="polite"
+    >
+      {!reducedMotion && (
+        <span className="celebration-confetti" aria-hidden="true">
+          <i /><i /><i /><i /><i /><i />
+        </span>
+      )}
+      <p className="celebration-title">{celebration.title}</p>
+      <p className="celebration-body">{celebration.body}</p>
+      <div className="celebration-actions">
+        <button data-hit="12" type="button" className="celebration-close" onClick={onDone}>{celebrationUiLines.close}</button>
+      </div>
+    </section>
+  );
+}

@@ -15,6 +15,9 @@
  *   `createDefault()` 且不抛异常（启动阶段不能因为存档问题崩溃）。
  * - `save(value)` 写入 `{ schemaVersion: spec.schemaVersion, value }`；序列化失败或
  *   `transport.set` 失败时错误原样向上抛（由界面决定提示），失败不会污染内存缓存。
+ * - 读失败（含版本不符、存档损坏、transport 抛错）时 `health()` 会报告 `fellBack: true`，
+ *   此后 `save()` 拒绝写入，避免用默认值覆盖真实存档；`reload()` 清空缓存重新读取，
+ *   读取成功后恢复可写。
  * - `reset()` 创建默认值、持久化并返回默认值；持久化失败同样向上抛。
  * - 版本不符的旧存档不会被自动改写：本模块不做迁移，也不在 load 时回写。
  * - spec / transport 明显不合法（不是对象、缺函数、key 为空、schemaVersion 非法）时，
@@ -41,6 +44,10 @@ export type StateStore<T> = {
   load(): Promise<T>;
   save(value: T): Promise<void>;
   reset(): Promise<T>;
+  /** 丢掉内存缓存并重新读取一次（例如备份恢复后需要换库重读）。 */
+  reload(): Promise<T>;
+  /** 上一次读取是否成功；`fellBack` 为 true 时 save 会拒绝写入。 */
+  health(): { loaded: boolean; fellBack: boolean };
 };
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -94,30 +101,34 @@ export function createStateStore<T>(transport: StateTransport, spec: StateSpec<T
   let hasCached = false;
   let cached: T | undefined;
   let pending: Promise<T> | null = null;
+  let fellBack = false;
 
   /** 读取 + 校验一次；任何数据/传输问题都安全回退默认值，绝不抛异常。 */
-  async function readOnce(): Promise<T> {
+  async function readOnce(): Promise<{ value: T; fellBack: boolean }> {
     let raw: string | null = null;
     try {
       raw = await transport.get(key);
     } catch {
-      return createDefault();
+      return { value: createDefault(), fellBack: true };
     }
-    if (typeof raw !== "string") return createDefault();
+    if (typeof raw !== "string") {
+      // 没有存过档（null）不算失败；只有“本应是字符串却没有”才算异常。
+      return { value: createDefault(), fellBack: raw !== null };
+    }
 
     let parsed: unknown;
     try {
       parsed = JSON.parse(raw);
     } catch {
-      return createDefault();
+      return { value: createDefault(), fellBack: true };
     }
-    if (!isRecord(parsed) || parsed.schemaVersion !== schemaVersion) return createDefault();
+    if (!isRecord(parsed) || parsed.schemaVersion !== schemaVersion) return { value: createDefault(), fellBack: true };
 
     try {
       const value = normalize(parsed.value);
-      return value === null ? createDefault() : value;
+      return value === null ? { value: createDefault(), fellBack: true } : { value, fellBack: false };
     } catch {
-      return createDefault();
+      return { value: createDefault(), fellBack: true };
     }
   }
 
@@ -125,11 +136,12 @@ export function createStateStore<T>(transport: StateTransport, spec: StateSpec<T
     if (hasCached) return Promise.resolve(cached as T);
     if (pending !== null) return pending;
     pending = readOnce().then(
-      (value) => {
-        cached = value;
+      (result) => {
+        cached = result.value;
+        fellBack = result.fellBack;
         hasCached = true;
         pending = null;
-        return value;
+        return result.value;
       },
       (error: unknown) => {
         pending = null;
@@ -140,18 +152,39 @@ export function createStateStore<T>(transport: StateTransport, spec: StateSpec<T
   }
 
   async function save(value: T): Promise<void> {
+    if (!hasCached) {
+      throw new Error("stateStore: cannot save before the first successful load");
+    }
+    if (fellBack) {
+      throw new Error("stateStore: refusing to overwrite a store whose load fell back to defaults");
+    }
     // 序列化在写之前完成：不可序列化的值不会产生任何写入。
     const serialized = JSON.stringify({ schemaVersion, value });
     await transport.set(key, serialized);
     cached = value;
-    hasCached = true;
   }
 
   async function reset(): Promise<T> {
     const value = createDefault();
+    // 显式重置是唯一允许覆盖“读失败”状态的路径。
+    fellBack = false;
+    hasCached = true;
+    pending = null;
     await save(value);
     return value;
   }
 
-  return { load, save, reset };
+  function reload(): Promise<T> {
+    hasCached = false;
+    cached = undefined;
+    pending = null;
+    fellBack = false;
+    return load();
+  }
+
+  function health() {
+    return { loaded: hasCached, fellBack };
+  }
+
+  return { load, save, reset, reload, health };
 }

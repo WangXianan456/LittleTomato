@@ -1,5 +1,6 @@
 import { useEffect, useState, useRef } from "react";
 import { invoke } from "@tauri-apps/api/core";
+import { listen } from "@tauri-apps/api/event";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { defaultSettings, numberFields, timeFields, validateSettings, minutesToTime, timeToMinutes, type Settings, type SettingsDraft, type NumberKey, type TimeKey } from "./settings";
 import { useColorTheme } from "./appearance";
@@ -26,11 +27,13 @@ export default function SettingsPanel() {
   const [notice, setNotice] = useState("");
   const [failed, setFailed] = useState(false);
   const [growth, setGrowth] = useState<GrowthState>(createInitialGrowthState);
+  const dirtyRef = useRef(false);
   const saving = useRef(false);
   const form = useRef<HTMLFormElement>(null);
   const content = useRef<HTMLDivElement>(null);
   const theme = useColorTheme(draft.theme);
   const dirty = saved !== null && JSON.stringify(draft) !== JSON.stringify(saved);
+  useEffect(() => { dirtyRef.current = dirty; }, [dirty]);
   const validation = validateSettings(draft);
 
   async function load() {
@@ -38,9 +41,20 @@ export default function SettingsPanel() {
     catch { setFailed(true); setNotice("暂时无法读取设置，请重试。"); }
   }
   useEffect(() => { void load(); }, []);
+  // 桌宠窗口也会写设置（例如引导里接受“开机自动出现”）。设置窗口必须跟随，
+  // 否则用户下一次保存自己的草稿会把刚生效的值静默改回去。
+  useEffect(() => {
+    let disposed = false;
+    const listener = listen<Settings>("settings-changed", event => {
+      if (disposed) return;
+      setSaved(event.payload);
+      if (!dirtyRef.current) setDraft(event.payload);
+    });
+    return () => { disposed = true; void listener.then(unlisten => unlisten()); };
+  }, []);
   useEffect(() => { content.current?.scrollTo({ top: 0 }); }, [tab]);
   // 成长档案只在打开“成长”页时读取：设置窗口与桌宠窗口是两个 webview，
-  // 每次切到该页都新建一个不缓存的读取器，保证看到的是最新写回的状态。
+  // 每次切到该页都新建一个不缓存的读取器，并每 5 秒重读一次，跟上桌宠的写入。
   useEffect(() => {
     if (tab !== "growth") return;
     let disposed = false;
@@ -49,7 +63,10 @@ export default function SettingsPanel() {
       set: (key: string, value: string) => invoke<void>("state_set", { key, value }),
     }, { key: "growth.state", schemaVersion: 1, normalize: normalizeGrowthState, createDefault: createInitialGrowthState });
     void reader.load().then(value => { if (!disposed) setGrowth(value); }).catch(() => { if (!disposed) setGrowth(createInitialGrowthState()); });
-    return () => { disposed = true; };
+    const interval = window.setInterval(() => {
+      void reader.reload().then(value => { if (!disposed) setGrowth(value); }).catch(() => { if (!disposed) setGrowth(createInitialGrowthState()); });
+    }, 5000);
+    return () => { disposed = true; window.clearInterval(interval); };
   }, [tab]);
   useEffect(() => {
     const close = (event: KeyboardEvent) => {
@@ -126,7 +143,7 @@ export default function SettingsPanel() {
               <div className="settings-card theme-setting"><label htmlFor="theme"><strong>界面主题</strong><small>预览会立即更新</small></label><select id="theme" name="theme" value={draft.theme} onChange={e => update("theme", e.target.value as Settings["theme"])}><option value="system">跟随系统</option><option value="light">浅色</option><option value="dark">深色</option></select></div>
             </section>}
             {tab === "stats" && <StatsPanel />}
-            {tab === "growth" && <section aria-labelledby="growth-heading"><GrowthPanel view={growthView(growth)} /></section>}
+            {tab === "growth" && <section><GrowthPanel view={growthView(growth)} /></section>}
             {tab === "data" && <BackupPanel onRestored={() => void load()} onBusyChange={setBackupBusy} />}
             {tab === "general" && <section aria-labelledby="general-heading"><div className="section-heading"><h2 id="general-heading">通用</h2><p>让小番茄融入你的日常。</p></div><div className="settings-card">{toggle("launchOnStartup", "开机启动", "登录 Windows 后自动打开小番茄")}</div><div className="privacy-card"><span aria-hidden="true">⌂</span><h3>只属于你的本地空间</h3><p>设置和专注记录保存在这台电脑。<br />无需登录，也不会上传你的记录。</p></div></section>}
           </fieldset>

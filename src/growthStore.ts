@@ -15,6 +15,9 @@ import {
   type GrowthState,
 } from "./growth.ts";
 
+/** 去重集合的保留上限：只留最近的完成 id，避免长期用户把存档写爆。 */
+export const APPLIED_EVENT_ID_LIMIT = 200;
+
 function isFiniteNumber(value: unknown): value is number {
   return typeof value === "number" && Number.isFinite(value);
 }
@@ -54,8 +57,16 @@ export function normalizeGrowthState(value: unknown): GrowthState | null {
     stage,
     focusCompleted: raw.focusCompleted,
     breakCompleted: raw.breakCompleted,
-    appliedEventIds,
+    appliedEventIds: appliedEventIds.slice(-APPLIED_EVENT_ID_LIMIT),
   };
+}
+
+/** 写回前裁剪去重集合：幂等语义只需要最近若干条完成记录。 */
+export function trimAppliedEventIds(state: GrowthState, limit: number = APPLIED_EVENT_ID_LIMIT): GrowthState {
+  if (!state || !Array.isArray(state.appliedEventIds)) return state;
+  const size = Number.isInteger(limit) && limit > 0 ? limit : APPLIED_EVENT_ID_LIMIT;
+  if (state.appliedEventIds.length <= size) return state;
+  return { ...state, appliedEventIds: state.appliedEventIds.slice(-size) };
 }
 
 /** 环境反应的去重历史：已展示过的 dedupeKey 与上次反应时间。 */
