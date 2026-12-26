@@ -1,6 +1,6 @@
 use crate::{
-    AppState, backup, database, file_dialog, presence, reminder, settings, stats, timer::Snapshot,
-    timer::Status,
+    AppState, backup, database, file_dialog, presence, reminder, settings, state_store, stats,
+    timer::Snapshot, timer::Status,
 };
 use serde::Serialize;
 use tauri::{Emitter, Manager, State};
@@ -138,6 +138,18 @@ pub fn presence_status(state: State<'_, AppState>) -> Result<presence::View, Str
         .map_err(|e| e.to_string())?
         .view
         .clone())
+}
+
+/// 读取前端的成长状态或引导状态（key/value，值是 JSON 文本）。
+#[tauri::command]
+pub fn state_get(state: State<'_, AppState>, key: String) -> Result<Option<String>, String> {
+    state_store::get(&state.database_path, &key)
+}
+
+/// 写入前端的成长状态或引导状态；恢复备份期间由底层写入保护处理。
+#[tauri::command]
+pub fn state_set(state: State<'_, AppState>, key: String, value: String) -> Result<(), String> {
+    state_store::set(&state.database_path, &key, &value)
 }
 
 /// Ask for a destination with the native save dialog and write a portable copy.

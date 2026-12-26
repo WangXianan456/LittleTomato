@@ -27,3 +27,7 @@ dist-ssr
 preview-refs/
 .overnight-lock
 OVERNIGHT_LOG.md
+
+# Local scratch and isolated agent worktrees
+.tmp/
+.agents/

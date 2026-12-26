@@ -1,0 +1,104 @@
+/*
+ * Rest ritual panel: a modal card for the pet window.
+ *
+ * Colors reuse the settings palette (--page/--card/--text/--muted/--line/
+ * --accent/--soft/--track) with the same light values as local fallbacks, so the
+ * panel also renders inside the pet window, where only the [data-theme]
+ * attribute is shared. Dark values follow SettingsPanel.css.
+ */
+.rest-ritual-panel {
+  --page: #faf7f2;
+  --card: #fffdf9;
+  --text: #493a32;
+  --muted: #84766b;
+  --line: #e9e1d7;
+  --accent: #c84035;
+  --soft: #f9e9df;
+  --track: #efe6da;
+  position: absolute;
+  z-index: 4;
+  left: 18px;
+  right: 18px;
+  bottom: 44px;
+  max-height: calc(100% - 62px);
+  overflow: auto;
+  padding: 14px 14px 11px;
+  border: 1px solid var(--line);
+  border-left: 4px solid var(--accent);
+  border-radius: 18px;
+  background: var(--card);
+  color: var(--text);
+  box-shadow: 0 12px 30px #392c3340;
+  cursor: default;
+  animation: rest-ritual-in 280ms cubic-bezier(.22, 1, .36, 1);
+}
+
+.pet-window[data-theme="dark"] .rest-ritual-panel,
+[data-theme="dark"] .rest-ritual-panel {
+  --page: #252522;
+  --card: #30302b;
+  --text: #f1e9df;
+  --muted: #b7ada0;
+  --line: #48453e;
+  --accent: #ff9281;
+  --soft: #48332d;
+  --track: #3d3a34;
+  color-scheme: dark;
+}
+
+.rest-ritual-panel.is-completed { border-left-color: #72a88c; }
+.rest-ritual-panel.is-ended { border-left-color: #a89a8c; }
+.pet-window[data-theme="dark"] .rest-ritual-panel.is-completed { border-left-color: #72a88c; }
+.pet-window[data-theme="dark"] .rest-ritual-panel.is-ended { border-left-color: #8b7d6f; }
+
+.rest-ritual-head h2.rest-ritual-title { margin: 0 0 4px; font-size: 14px; letter-spacing: -.2px; }
+.rest-ritual-subtitle { margin: 0; color: var(--muted); font-size: 11px; line-height: 1.55; }
+
+.rest-ritual-step { margin-top: 11px; }
+.rest-ritual-step-body { animation: rest-ritual-step-in 240ms cubic-bezier(.22, 1, .36, 1); }
+.rest-ritual-counter { display: block; color: var(--muted); font-size: 10px; font-variant-numeric: tabular-nums; letter-spacing: .08em; }
+.rest-ritual-step-title { margin: 2px 0 5px; font-size: 15px; }
+.rest-ritual-guidance { margin: 0; font-size: 12px; line-height: 1.65; }
+
+.rest-ritual-outcome { margin-top: 12px; }
+.rest-ritual-outcome-title { margin: 0 0 5px; font-size: 15px; }
+.rest-ritual-outcome-message { margin: 0; color: var(--muted); font-size: 12px; line-height: 1.65; }
+
+.rest-ritual-progress { margin-top: 11px; height: 6px; border-radius: 999px; background: var(--track); overflow: hidden; }
+.rest-ritual-progress-fill { display: block; height: 100%; border-radius: inherit; background: var(--accent); transition: width 260ms linear; }
+
+.rest-ritual-actions { display: flex; gap: 7px; margin-top: 12px; }
+.rest-ritual-actions button { flex: 1; padding: 9px 4px; border: 1px solid var(--line); border-radius: 12px; background: var(--page); color: var(--text); font-size: 11px; cursor: pointer; transition: filter 150ms ease, transform 150ms ease; }
+.rest-ritual-actions button:hover { filter: brightness(1.04); transform: translateY(-1px); }
+.rest-ritual-actions button:active { transform: translateY(1px); }
+.rest-ritual-actions .rest-ritual-primary { border-color: var(--accent); background: var(--accent); color: #fffaf5; font-weight: 600; box-shadow: 0 5px 11px #c63e3438; }
+.rest-ritual-actions .rest-ritual-quiet { border-color: var(--line); background: var(--soft); color: var(--text); }
+
+.rest-ritual-note { margin: 12px 0 0; padding-top: 9px; border-top: 1px solid var(--line); color: var(--muted); font-size: 10px; line-height: 1.55; }
+
+.rest-ritual-panel button:focus-visible { outline: 3px solid #79602c; outline-offset: 3px; }
+.pet-window[data-theme="dark"] .rest-ritual-panel button:focus-visible,
+[data-theme="dark"] .rest-ritual-panel button:focus-visible { outline-color: #f0d18a; }
+
+/* Reduced motion keeps only an opacity change and switches the rest directly. */
+.rest-ritual-panel.is-reduced-motion { animation: none; }
+.rest-ritual-panel.is-reduced-motion .rest-ritual-step-body { animation: rest-ritual-fade 160ms ease; }
+.rest-ritual-panel.is-reduced-motion .rest-ritual-progress-fill { transition: none; }
+.rest-ritual-panel.is-reduced-motion .rest-ritual-actions button { transition: none; }
+.rest-ritual-panel.is-reduced-motion .rest-ritual-actions button:hover,
+.rest-ritual-panel.is-reduced-motion .rest-ritual-actions button:active { transform: none; }
+
+/* Also honour the pet window's global reduced-motion class. */
+.reduce-motion .rest-ritual-panel { animation: none; }
+.reduce-motion .rest-ritual-panel .rest-ritual-step-body { animation: none; }
+.reduce-motion .rest-ritual-panel .rest-ritual-progress-fill { transition: none; }
+
+@keyframes rest-ritual-in { from { opacity: 0; transform: translateY(10px) scale(.97); } to { opacity: 1; transform: translateY(0) scale(1); } }
+@keyframes rest-ritual-step-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
+@keyframes rest-ritual-fade { from { opacity: 0; } to { opacity: 1; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .rest-ritual-panel,
+  .rest-ritual-panel .rest-ritual-step-body { animation: none; }
+  .rest-ritual-panel .rest-ritual-progress-fill { transition: none; }
+}

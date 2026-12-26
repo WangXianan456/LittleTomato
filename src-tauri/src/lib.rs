@@ -7,6 +7,7 @@ mod notification;
 mod presence;
 mod reminder;
 mod settings;
+mod state_store;
 mod stats;
 mod system_events;
 mod timer;
@@ -218,6 +219,8 @@ pub fn run() {
             commands::inspect_external_backup,
             commands::restore_backup,
             commands::restore_external_backup,
+            commands::state_get,
+            commands::state_set,
             settings::get_settings,
             settings::save_settings,
             settings::open_settings,
