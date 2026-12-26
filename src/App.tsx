@@ -21,17 +21,16 @@ import { playReminderChime } from "./sound.ts";
 import type { Presence } from "./presence.ts";
 import "./reminder.css";
 import { createStateStore, type StateTransport } from "./stateStore";
-import { applyGrowthEvent, createInitialGrowthState, type GrowthEvent, type GrowthState } from "./growth";
+import { createInitialGrowthState, type GrowthState } from "./growth";
 import {
   createInitialAmbientHistory,
-  growthEventFromCompletion,
   normalizeAmbientHistory,
   normalizeGrowthState,
-  trimAppliedEventIds,
   type AmbientHistory,
   type CompletionRecord,
 } from "./growthStore";
-import { normalizeOnboardingState, reduceOnboarding, chooseOnboardingPrompt, type OnboardingEvent, type OnboardingState } from "./onboarding";
+import { normalizeOnboardingState, reduceOnboarding, type OnboardingEvent, type OnboardingState } from "./onboarding";
+import { gateOnboardingPrompt, quietHoursActive } from "./onboardingGate";
 import { onboardingView, type OnboardingView } from "./onboardingView";
 import OnboardingPanel from "./OnboardingPanel";
 import { finishRestRitual, skipRestRitualStep, startRestRitual, tickRestRitual, type RestRitualState } from "./restRitual";
@@ -44,8 +43,9 @@ import { effectiveReducedMotion } from "./reducedMotion";
 import { pollDelay } from "./polling";
 import { restRitualLines } from "./lines.ts";
 import { growthView } from "./growthView";
+import { growthFromRecords } from "./growthSync";
 import CelebrationView from "./Celebration";
-import { celebrationForFirstFocus, celebrationForStageUp, type Celebration as CelebrationMoment } from "./celebrationMoments";
+import type { Celebration as CelebrationMoment } from "./celebrationMoments";
 import { paletteVars } from "./characterPalette";
 import GrowthAccents from "./GrowthAccents";
 import { growthAccent } from "./growthAccentModel";
@@ -201,49 +201,37 @@ function App() {
     return () => { disposed = true; void listener.then(unlisten => unlisten()); };
   }, []);
 
-  // 引导只在安全时刻出现：专注进行中、有未处理提醒、全屏或打盹时都不打扰。
-  function quietHoursActive(): boolean {
-    const current = settingsRef.current;
-    if (!current.quietHours) return false;
-    const now = new Date();
-    const minute = now.getHours() * 60 + now.getMinutes();
-    const start = current.quietStartMinutes;
-    const end = current.quietEndMinutes;
-    if (start === end) return false;
-    return start < end ? minute >= start && minute < end : minute >= start || minute < end;
-  }
-
+  // 引导只在安全时刻出现；门禁规则抽在 onboardingGate 里，可单测。
   useEffect(() => {
-    if (!onboarding || !storesReady) { setOnboardingPrompt(null); return; }
-    const prompt = chooseOnboardingPrompt(onboarding, {
-      nowMs: Date.now(),
-      focusRunning: timer?.status === "running",
+    const now = new Date();
+    const decision = gateOnboardingPrompt({
+      state: onboarding,
+      storesReady,
+      dismissed: onboardingDismissedRef.current,
+      timerStatus: timer?.status ?? "ready",
+      timerPhase: timer?.phase ?? "focus",
       reminderPending: reminder?.status === "pending",
       hidden: Boolean(presence?.autoHidden || presence?.fullscreen),
+      quietHoursActive: settingsRef.current.quietHours
+        && quietHoursActive(now.getHours() * 60 + now.getMinutes(), settingsRef.current.quietStartMinutes, settingsRef.current.quietEndMinutes),
       // 连续三次启动都被忽略之后就不再弹引导：宁可少打扰，也不做永久的开场墙。
-      suppressed:
-        (onboarding.stage === "in_progress" && onboarding.launches > 3) ||
-        onboardingDismissedRef.current ||
-        timer?.status === "paused" ||
-        timer?.status === "completed" ||
-        quietHoursActive() ||
-        !storesReady,
+      launchesOverNagLimit: Boolean(onboarding && onboarding.stage === "in_progress" && onboarding.launches > 3),
+      // 遥测与评分询问目前没有可执行的动作，先不外露；只保留能真正生效的开机自启。
+      allowedAsks: ["autostart"],
+      nowMs: Date.now(),
     });
-    if (!prompt) { setOnboardingPrompt(null); return; }
-    // 遥测与评分询问目前没有可执行的动作（仓库里既没有评分入口，也没有遥测实现）；
-    // 先不外露，只保留能真正生效的“开机自动出现”。
-    if (prompt.kind === "ask" && prompt.ask !== "autostart") { setOnboardingPrompt(null); return; }
-    const view = onboardingView(prompt);
+    if (!decision.prompt) { setOnboardingPrompt(null); return; }
+    const view = onboardingView(decision.prompt);
     // 轮询每秒都会重算；内容不变时不要制造新对象，避免每秒无谓重渲染。
     const key = JSON.stringify(view);
     if (key !== promptKeyRef.current) {
       promptKeyRef.current = key;
       setOnboardingPrompt(view);
     }
-    if (view.kind === "ask" && onboarding.askShownAtLaunch !== onboarding.launches) {
+    if (onboarding && view.kind === "ask" && onboarding.askShownAtLaunch !== onboarding.launches) {
       applyOnboarding({ type: "ask_shown", ask: view.ask }, onboarding);
     }
-  }, [onboarding, timer?.status, reminder?.status, presence]);
+  }, [onboarding, timer?.status, reminder?.status, presence, storesReady]);
 
   useEffect(() => {
     let disposed = false;
@@ -322,37 +310,19 @@ function App() {
     void (async () => {
       try {
         // 回看最近 7 天：窗口被节流、系统时钟回拨或跨过 24h 的完成也能补记；
-        // 已应用的 id 会跳过，因此重复观察不会重复计数。
+        // 幂等、去重裁剪与庆祝优先级都收在 growthFromRecords 里，便于单测。
         const records = await invoke<CompletionRecord[]>("timer_history", { days: 7 });
-        const events = records.map(growthEventFromCompletion).filter((event): event is GrowthEvent => event !== null);
-        let next = growthRef.current;
-        let applied = false;
-        let celebrated = false;
-        let lastFocusAtMs: number | null = null;
-        for (const event of events) {
-          if (next.appliedEventIds.includes(event.id)) continue;
-          const previous = next;
-          next = applyGrowthEvent(next, event);
-          applied = true;
-          if (event.kind === "focus_completed") {
-            lastFocusAtMs = event.atMs;
-            if (!celebrated) {
-              const moment = celebrationForStageUp(previous, next) ?? celebrationForFirstFocus(previous, next);
-              if (moment) { setCelebration(moment); setExpanded(true); celebrated = true; }
-            }
-          }
-        }
-        if (!applied) return;
-        next = trimAppliedEventIds(next);
-        growthRef.current = next;
-        setGrowth(next);
-        growthStore.save(next).then(() => setPersistError(false)).catch(() => setPersistError(true));
-        if (lastFocusAtMs !== null) {
-          const history: AmbientHistory = { ...ambientRef.current, lastFocusCompletedAt: lastFocusAtMs };
-          ambientRef.current = history;
-          setAmbientHistory(history);
-          ambientStore.save(history).then(() => setPersistError(false)).catch(() => setPersistError(true));
-          applyOnboarding({ type: "focus_completed", nowMs: lastFocusAtMs });
+        const result = growthFromRecords({ current: growthRef.current, ambient: ambientRef.current, records });
+        if (!result.applied) return;
+        growthRef.current = result.state;
+        setGrowth(result.state);
+        growthStore.save(result.state).then(() => setPersistError(false)).catch(() => setPersistError(true));
+        if (result.moment) { setCelebration(result.moment); setExpanded(true); }
+        if (result.lastFocusAtMs !== null) {
+          ambientRef.current = result.ambient;
+          setAmbientHistory(result.ambient);
+          ambientStore.save(result.ambient).then(() => setPersistError(false)).catch(() => setPersistError(true));
+          applyOnboarding({ type: "focus_completed", nowMs: result.lastFocusAtMs });
         }
       } catch { /* 读取历史失败时下一次轮询会重试 */ }
     })();

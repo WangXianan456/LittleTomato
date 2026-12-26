@@ -1,4 +1,4 @@
-.growth-panel { --page: #faf7f2; --card: #fffdf9; --text: #493a32; --muted: #6b5b50; --line: #e9e1d7; --accent: #c84035; --soft: #f9e9df; --track: #efe6da; --leaf: #6f9b5c; --sun: #c9913f; display: flex; flex-direction: column; gap: 16px; max-width: 640px; color: var(--text); font-size: 14px; }
+.growth-panel { --page: #faf7f2; --card: #fffdf9; --text: #493a32; --muted: #6b5b50; --line: #e9e1d7; --accent: #c84035; --soft: #f9e9df; --track: #efe6da; --leaf: #5f7f4c; --sun: #a9762f; display: flex; flex-direction: column; gap: 16px; max-width: 640px; color: var(--text); font-size: 14px; }
 .growth-panel[data-theme="dark"], [data-theme="dark"] .growth-panel { --page: #252522; --card: #30302b; --text: #f1e9df; --muted: #b7ada0; --line: #48453e; --accent: #ff9281; --soft: #48332d; --track: #3d3a34; --leaf: #9bc487; --sun: #e0b25c; color-scheme: dark; }
 .growth-panel-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; }
 .growth-panel-heading h2 { font-size: 18px; margin: 0 0 8px; }
