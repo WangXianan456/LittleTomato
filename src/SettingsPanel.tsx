@@ -172,7 +172,7 @@ export default function SettingsPanel() {
     catch { setPackStoreIssue(true); return { ok: false, message: packUiLines.importFailed }; }
     // 时钟回拨时也不能让新条目拿到比现有记录更旧的时间戳（否则会被当成“最旧”淘汰）。
     const newest = current.entries.reduce((max, entry) => Math.max(max, entry.checkedAtMs), 0);
-    const imported = packEntryFromImport(text, Math.max(Date.now(), newest + 1));
+    const imported = packEntryFromImport(text, Math.min(Number.MAX_SAFE_INTEGER, Math.max(Date.now(), newest + 1)));
     const merged = addPackEntry(current, imported.entry);
     // 写入前先把清单压到 state_set 能接受的体积，避免“写得进去、读不回来”。
     const fitted = fitPackList(merged);

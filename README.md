@@ -75,7 +75,7 @@ npm run tauri dev
 
 本机依赖实体位于 `D:\Coding\Packages\LittleTomato\node_modules`，仓库中的 `node_modules` 是目录联接，请保留此约束。
 
-验证：`npm test`、`npm run check`、`npm run check:lines`、`npm run check:gates`、`npm run build`、`cargo test --manifest-path src-tauri/Cargo.toml`、`cargo fmt --check --manifest-path src-tauri/Cargo.toml` 和 `cargo clippy --manifest-path src-tauri/Cargo.toml -- -D warnings`。当前实测 `npm test` 453/453（1.5.2 时点）、`cargo test` 70 项、文案登记 609 条、`npm run build` 通过。原生构建前需加载 Visual Studio 开发环境。`npm run check:gates` 会检查本地优先禁词、素材预算、依赖白名单、文案登记基线（609 条）与 25 位角色调色板覆盖；占用测量用 `npm run measure:idle`（先构建 debug 产物，再采样可见待机与 idle-settle 两段）。
+验证：`npm test`、`npm run check`、`npm run check:lines`、`npm run check:gates`、`npm run build`、`cargo test --manifest-path src-tauri/Cargo.toml`、`cargo fmt --check --manifest-path src-tauri/Cargo.toml` 和 `cargo clippy --manifest-path src-tauri/Cargo.toml -- -D warnings`。当前实测 `npm test` 455/455（1.5.3 时点）、`cargo test` 70 项、文案登记 612 条、`npm run build` 通过。原生构建前需加载 Visual Studio 开发环境。`npm run check:gates` 会检查本地优先禁词、素材预算、依赖白名单、文案登记基线（612 条）与 25 位角色调色板覆盖；占用测量用 `npm run measure:idle`（先构建 debug 产物，再采样可见待机与 idle-settle 两段）。
 
 关闭已有小番茄后，可运行 `./scripts/smoke-windows.ps1`。脚本启动独立测试实例，通过鼠标点击和向其窗口发送消息验证实际 DPI、鼠标穿透、单实例、暂停恢复及隐藏唤回；不会锁定或休眠 Windows，测试数据库、日志与截图保留在 D 盘独立目录。增加 `-ColdStartRounds 10` 可检查两个进程同时冷启动。100%/125%/150% 系统缩放及冷启动结果见 [Windows 验收记录](docs/2026-09-09-windows-validation.md)。
 

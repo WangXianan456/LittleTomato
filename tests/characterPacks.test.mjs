@@ -169,12 +169,12 @@ test("SettingsPanel 用 stateStore + normalizePackList 读写 ui.characterPacks"
 test("SettingsPanel 的导入流程是：校验器 → addPackEntry → store.save", () => {
   assert.ok(settings.includes('import { parseCharacterPack, type ValidationIssue } from "./characterPack";'), "必须使用只读校验器 parseCharacterPack");
   assert.ok(settings.includes("const result = parseCharacterPack(text, { reservedIds: reservedPackIds });"), "导入必须把文本交给校验器");
-  assert.ok(settings.includes("const imported = packEntryFromImport(text, Math.max(Date.now(), newest + 1));"), "校验后必须生成清单记录");
+  assert.ok(settings.includes("const imported = packEntryFromImport(text, Math.min(Number.MAX_SAFE_INTEGER, Math.max(Date.now(), newest + 1)));"), "校验后必须生成清单记录");
   assert.ok(settings.includes("const merged = addPackEntry(current, imported.entry);"), "校验后必须 addPackEntry");
   assert.ok(settings.includes("const fitted = fitPackList(merged);"), "写入前必须压缩到可写体积");
   assert.ok(settings.includes("await store.save(fitted.list);"), "记录必须写回 store");
   assert.ok(settings.includes("setPacks(fitted.list);"), "成功写入后必须更新受控 list");
-  assert.ok(settings.includes("packEntryFromImport(text, Math.max(Date.now(), newest + 1))"), "校验时间由调用方传入，并在时钟回拨时钳到现有最新值之后");
+  assert.ok(settings.includes("packEntryFromImport(text, Math.min(Number.MAX_SAFE_INTEGER, Math.max(Date.now(), newest + 1)))"), "校验时间由调用方传入，并在时钟回拨时钳到现有最新值之后");
   // 校验失败也要如实记录：问题码与校验器消息都进清单。
   assert.ok(settings.includes("clampIssues(errors.map(issue => ({ code: issue.code, message:"), "失败时保留校验器问题并在写入前夹取");
   assert.ok(settings.includes("result.errors"), "失败分支必须使用校验器返回的 errors");

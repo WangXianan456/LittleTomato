@@ -1,6 +1,6 @@
 [package]
 name = "little-tomato"
-version = "1.5.2"
+version = "1.5.3"
 description = "A gentle desktop companion that reminds you to rest"
 authors = ["Little Tomato contributors"]
 license = "MIT"

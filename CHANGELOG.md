@@ -1,5 +1,20 @@
 # 更新记录
 
+## 1.5.3 — 2026-12-27
+
+### 角色包页与设置的收尾
+
+- 角色包清单的容量改为按 **UTF-8 字节**（200 KiB，`TextEncoder`）判断，不再用 UTF-16 码元低估中文问题正文；新条目的校验时间钳到现有最新值之后，时钟回拨不会把刚导入的记录当成最旧淘汰；移除成功会复位恢复条；清单上限文案改为引用 `PACK_LIST_LIMIT`；`role="alert"` 只挂在提示文本上。
+- 角色包页新增清单汇总（共 N 个、通过 X、有问题 Y，复用 `summarizePackList` 与登记文案）。
+- 设置导航补 `overflow-y: auto; min-height: 0`：在最小窗口高度（320）下 9 个分类不再被裁掉、鼠标可达。
+
+### 仓库工程
+
+- 新增 GitHub Actions：`checks.yml`（tsc / node:test / 文案登记 / 工程闸门 / vite build + cargo fmt / clippy / test）与 `release.yml`（标签或手动触发时构建未签名 NSIS 安装包并上传 artifact）；说明见 [CI 工作流](docs/2026-12-27-ci.md)。**尚未在 GitHub 上实际运行过**。
+- 新增 `tests/primaryActionCopy.test.mjs`，锁住 `timer.ts` 的 `primaryAction()` 文案与 `petWindowLines.timerButtons` 不漂移。
+- 2 小时空闲浸泡（release 构建）：工作集 75.4 → 78.4 MB（增长 **+3.0 MB**、峰值 80.2 MB），平均单核 CPU **0.03%**、峰值 0.21%，句柄 756 稳定。
+- 文案登记 609 → **612**，`npm test` 453 → **455**。
+
 ## 1.5.2 — 2026-12-27
 
 ### 角色包格式校验页
