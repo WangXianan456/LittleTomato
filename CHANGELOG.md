@@ -12,7 +12,7 @@
 
 - 新增 GitHub Actions：`checks.yml`（tsc / node:test / 文案登记 / 工程闸门 / vite build + cargo fmt / clippy / test）与 `release.yml`（标签或手动触发时构建未签名 NSIS 安装包并上传 artifact）；说明见 [CI 工作流](docs/2026-12-27-ci.md)。**尚未在 GitHub 上实际运行过**。
 - 新增 `tests/primaryActionCopy.test.mjs`，锁住 `timer.ts` 的 `primaryAction()` 文案与 `petWindowLines.timerButtons` 不漂移。
-- 2 小时空闲浸泡（release 构建）：工作集 75.4 → 78.4 MB（增长 **+3.0 MB**、峰值 80.2 MB），平均单核 CPU **0.03%**、峰值 0.21%，句柄 756 稳定。
+- 空闲浸泡（release 构建）：160 分钟工作集 75.6 → 78.4 MB（增长 **+2.8 MB**、峰值 80.2 MB），平均单核 CPU **0.03%**、峰值 0.31%；另一次 120 分钟样本 +3.0 MB / 0.03% / 0.21%。
 - 终审后再修：恢复条去掉外层重复的 `role="alert"`（只播报提示文本一次）；移除路径同样过一遍 `fitPackList`；`fitPackList` 在极小预算下保证终止；`stateStore` 的并发保存按序号写回缓存，旧写不会覆盖新值；按需轮询的 `busy` 条件去掉恒假的 `polling`。
 - 文案登记 609 → **612**，`npm test` 453 → **457**。
 
